@@ -46,37 +46,60 @@ export interface BusinessVisibility {
   showAddress: boolean;
 }
 
+export type BusinessDayKey =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
 export interface BusinessDayHours {
   isClosed: boolean;
-  openTime?: string | null;
-  closeTime?: string | null;
+  openTime: string | null;
+  closeTime: string | null;
 }
 
 export interface BusinessHours {
-  timezone: string;
-  days: Partial<
-    Record<
-      | "monday"
-      | "tuesday"
-      | "wednesday"
-      | "thursday"
-      | "friday"
-      | "saturday"
-      | "sunday",
-      BusinessDayHours
-    >
-  >;
+  timezone: "Asia/Kolkata";
+  days: Record<BusinessDayKey, BusinessDayHours>;
+}
+
+export interface BusinessHoursInput {
+  timezone?: "Asia/Kolkata";
+  days: Partial<Record<BusinessDayKey, Partial<BusinessDayHours>>>;
+}
+
+export interface CommunityOffer {
+  enabled: boolean;
+  title: string;
+  description: string;
+  discountPercent: number | null;
+  couponCode: string;
+}
+
+export interface CommunityOfferInput {
+  enabled?: boolean;
+  title?: string;
+  description?: string;
+  discountPercent?: number | null;
+  couponCode?: string | null;
 }
 
 export interface PublicCommunityOffer {
-  enabled: boolean;
-  title?: string;
+  enabled: true;
+  title: string;
   description?: string;
   discountPercent?: number;
   couponCode?: string;
 }
 
-export interface LinkedBusinessSummary {
+/**
+ * Strictly matches backend `PublicLinkedBusinessSummary` inside `GET /members`
+ * and `GET /members/:id`. Never fabricates ownership, visibility, or approval fields.
+ */
+export interface PublicLinkedBusinessSummary {
   id: string;
   name: string;
   designation: string;
@@ -84,10 +107,10 @@ export interface LinkedBusinessSummary {
   kshetra: string;
   logoUrl: string;
   website: string;
-  mapUrl: string;
+  mapUrl?: string;
   isPrimary: boolean;
-  businessHours?: BusinessHours | null;
-  communityOffer?: PublicCommunityOffer | null;
+  businessHours: BusinessHours | null;
+  communityOffer?: PublicCommunityOffer;
 }
 
 export interface Member {
@@ -114,7 +137,8 @@ export interface Member {
   approvalStatus?: ApprovalStatus;
   rejectionReason?: string;
   visibility?: MemberVisibility;
-  linkedBusinesses?: LinkedBusinessSummary[];
+  /** Read-only publicly eligible businesses linked via backend ownerMemberId/ownerUserId. */
+  linkedBusinesses?: PublicLinkedBusinessSummary[];
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -248,7 +272,10 @@ export interface Shop {
   rejectionReason?: string;
   visibility?: BusinessVisibility;
   businessHours?: BusinessHours | null;
-  communityOffer?: PublicCommunityOffer | null;
+  /** Full config returned on owner/admin endpoints (includes disabled drafts). */
+  communityOffer?: CommunityOffer | null;
+  /** Enabled-only offer returned on public directory / detail / QR endpoints. */
+  publicCommunityOffer?: PublicCommunityOffer | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -289,4 +316,6 @@ export interface BusinessPayload {
   businessPhone?: string | null;
   whatsappNumber?: string | null;
   visibility?: Partial<BusinessVisibility>;
+  businessHours?: BusinessHoursInput;
+  communityOffer?: CommunityOfferInput;
 }

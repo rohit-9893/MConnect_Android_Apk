@@ -11,15 +11,20 @@ import Animated, {
 import CardActions from "@/components/card/CardActions";
 import DigitalCardBack from "@/components/card/DigitalCardBack";
 import DigitalCardFront from "@/components/card/DigitalCardFront";
+import {
+  BusinessHoursDetailView,
+  CommunityOfferBanner,
+} from "@/components/business/BusinessInfoSections";
 import MConnectTopBar from "@/components/layout/MConnectTopBar";
 import ShareQrModal from "@/components/qr/ShareQrModal";
 import { CARD_THEMES, MCONNECT_COLORS } from "@/constants/mconnect";
 import { useMConnect } from "@/context/MConnectContext";
-import type { CardThemeId } from "@/types/mconnect";
+import type { CardThemeId, PublicLinkedBusinessSummary } from "@/types/mconnect";
 import {
   getEligibleLinkedBusinesses,
   selectLinkedBusinessForCard,
 } from "@/utils/cardPrivacy";
+import { openMapsLocation, openWebsiteUrl } from "@/utils/linking";
 
 const THEME_LIST = Object.values(CARD_THEMES);
 
@@ -81,6 +86,15 @@ export default function MyCardScreen() {
         : null,
     [isOwnCard, eligibleBusinesses, previewBusinessId]
   );
+
+  // Public member's read-only eligible linked businesses (distinct from owner `Shop`)
+  const publicLinkedBusinesses: PublicLinkedBusinessSummary[] = useMemo(() => {
+    if (isOwnCard) return [];
+    if (activeMember?.visibility?.showBusinessInfo === false) return [];
+    return Array.isArray(activeMember?.linkedBusinesses)
+      ? activeMember.linkedBusinesses
+      : [];
+  }, [isOwnCard, activeMember]);
 
   useEffect(() => {
     setIsFlipped(false);
@@ -344,6 +358,115 @@ export default function MyCardScreen() {
           }
           onOpenScanner={() => router.push("/(tabs)/scanner")}
         />
+
+        {publicLinkedBusinesses.length > 0 ? (
+          <View style={{ gap: 10 }}>
+            <Text style={styles.bizPreviewLabel}>
+              REGISTERED BUSINESSES ({publicLinkedBusinesses.length})
+            </Text>
+            {publicLinkedBusinesses.map((biz) => (
+              <View
+                key={biz.id}
+                style={{
+                  backgroundColor: MCONNECT_COLORS.white,
+                  borderWidth: 1,
+                  borderColor: MCONNECT_COLORS.border,
+                  borderRadius: 14,
+                  padding: 12,
+                  gap: 8,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: "800",
+                        color: MCONNECT_COLORS.text,
+                      }}
+                    >
+                      {biz.name}
+                      {biz.isPrimary ? " ★" : ""}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: MCONNECT_COLORS.textMuted,
+                      }}
+                    >
+                      {[biz.designation, biz.category, biz.kshetra]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  </View>
+                </View>
+                <CommunityOfferBanner offer={biz.communityOffer} />
+                <BusinessHoursDetailView hours={biz.businessHours} />
+                {biz.mapUrl || biz.website ? (
+                  <View style={{ flexDirection: "row", gap: 10 }}>
+                    {biz.mapUrl ? (
+                      <Pressable
+                        onPress={() => openMapsLocation(biz.mapUrl!, biz.name)}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name="location-outline"
+                          size={14}
+                          color="#1D4ED8"
+                        />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: "700",
+                            color: "#1D4ED8",
+                          }}
+                        >
+                          Open Map
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    {biz.website ? (
+                      <Pressable
+                        onPress={() => openWebsiteUrl(biz.website)}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        <Ionicons
+                          name="globe-outline"
+                          size={14}
+                          color="#1D4ED8"
+                        />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: "700",
+                            color: "#1D4ED8",
+                          }}
+                        >
+                          Website
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       {shareQrOpen ? (

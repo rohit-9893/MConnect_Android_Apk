@@ -15,6 +15,10 @@ import {
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import PhotoCaptureField from "@/components/common/PhotoCaptureField";
+import BusinessHoursEditor from "@/components/business/BusinessHoursEditor";
+import CommunityOfferEditor, {
+  type CommunityOfferDraftState,
+} from "@/components/business/CommunityOfferEditor";
 import {
   BUSINESS_CATEGORIES,
   INDORE_KSHETRAS,
@@ -22,11 +26,18 @@ import {
 } from "@/constants/mconnect";
 import { useMConnect } from "@/context/MConnectContext";
 import type {
+  BusinessHours,
   BusinessPayload,
   BusinessQrStatus,
   Member,
   Shop,
 } from "@/types/mconnect";
+import {
+  buildBusinessUpdateDiff,
+  createDefaultCommunityOffer,
+  validateBusinessHours,
+  validateCommunityOffer,
+} from "@/utils/businessPhase3";
 import { shareQrSvgAsPng } from "@/utils/qrShare";
 
 const KSHETRA_OPTIONS = INDORE_KSHETRAS.filter((k) => k !== "All Kshetra");
@@ -47,16 +58,57 @@ function createInitialShopState(shop: Shop | null, profile: Member | null) {
     category: shop?.category || CATEGORY_OPTIONS[0],
     kshetra: shop?.kshetra || profile?.kshetra || KSHETRA_OPTIONS[0],
     description: shop?.description || "",
-    businessPhone: (shop?.mobile || profile?.mobile || "").replace(/^\+91/, ""),
+    businessPhone: (shop?.mobile || "").replace(/^\+91/, ""),
     whatsappNumber: (shop?.whatsappNumber || "").replace(/^\+91/, ""),
     address: shop?.address || "",
     mapUrl: shop?.mapUrl || "",
     website: shop?.website || "",
     logoUrl: shop?.logoUrl || "",
     productsText: Array.isArray(shop?.products) ? shop.products.join(", ") : "",
-    showBusinessPhone: shop?.visibility?.showBusinessPhone ?? true,
-    showWhatsappNumber: shop?.visibility?.showWhatsappNumber ?? true,
+    // Opt-in privacy defaults for new businesses (preserve saved values when editing)
+    showBusinessPhone: shop ? Boolean(shop.visibility?.showBusinessPhone) : false,
+    showWhatsappNumber: shop ? Boolean(shop.visibility?.showWhatsappNumber) : false,
     showAddress: shop?.visibility?.showAddress ?? true,
+  };
+}
+
+function createInitialOfferDraft(shop: Shop | null): CommunityOfferDraftState {
+  const offer = shop?.communityOffer || createDefaultCommunityOffer();
+  return {
+    enabled: Boolean(offer.enabled),
+    title: offer.title || "",
+    description: offer.description || "",
+    discountPercentText:
+      typeof offer.discountPercent === "number"
+        ? String(offer.discountPercent)
+        : "",
+    couponCode: offer.couponCode || "",
+  };
+}
+
+function toOriginalBusinessPayload(shop: Shop): BusinessPayload {
+  const phoneDigits = (shop.mobile || "").replace(/\D/g, "").slice(-10);
+  const waDigits = (shop.whatsappNumber || "").replace(/\D/g, "").slice(-10);
+  return {
+    name: (shop.name || "").trim(),
+    designation: (shop.designation || "").trim(),
+    category: shop.category,
+    kshetra: shop.kshetra,
+    description: (shop.description || "").trim(),
+    address: (shop.address || "").trim(),
+    mapUrl: (shop.mapUrl || "").trim(),
+    website: (shop.website || "").trim(),
+    logoUrl: (shop.logoUrl || "").trim(),
+    products: Array.isArray(shop.products) ? shop.products : [],
+    businessPhone: phoneDigits.length === 10 ? phoneDigits : null,
+    whatsappNumber: waDigits.length === 10 ? waDigits : null,
+    visibility: {
+      showBusinessPhone: Boolean(shop.visibility?.showBusinessPhone),
+      showWhatsappNumber: Boolean(shop.visibility?.showWhatsappNumber),
+      showAddress: shop.visibility?.showAddress ?? true,
+    },
+    ...(shop.businessHours ? { businessHours: shop.businessHours } : {}),
+    communityOffer: shop.communityOffer || createDefaultCommunityOffer(),
   };
 }
 
@@ -76,6 +128,12 @@ export default function RegisterShopModal({
   const [form, setForm] = useState(() =>
     createInitialShopState(editingShop, ownProfile)
   );
+  const [hoursState, setHoursState] = useState<BusinessHours | null>(
+    editingShop?.businessHours ?? null
+  );
+  const [offerDraft, setOfferDraft] = useState<CommunityOfferDraftState>(() =>
+    createInitialOfferDraft(editingShop)
+  );
   const [savedBusiness, setSavedBusiness] = useState<Shop | null>(null);
   const [qrState, setQrState] = useState<BusinessQrStatus | null>(null);
   const [capturedLogoUri, setCapturedLogoUri] = useState("");
@@ -89,6 +147,8 @@ export default function RegisterShopModal({
   useEffect(() => {
     if (visible) {
       setForm(createInitialShopState(editingShop, ownProfile));
+      setHoursState(editingShop?.businessHours ?? null);
+      setOfferDraft(createInitialOfferDraft(editingShop));
       setSavedBusiness(null);
       setQrState(null);
       setCapturedLogoUri("");
@@ -142,6 +202,26 @@ export default function RegisterShopModal({
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const hoursError = validateBusinessHours(hoursState);
+    if (hoursError) {
+      setError(hoursError);
+      return;
+    }
+
+    const offerValidation = validateCommunityOffer(offerDraft);
+    if (offerValidation.error || !offerValidation.parsed) {
+      setError(offerValidation.error || "Invalid community offer details.");
+      return;
+    }
+
+    const hasOfferInput =
+      offerValidation.parsed.enabled ||
+      offerValidation.parsed.title.length > 0 ||
+      offerValidation.parsed.description.length > 0 ||
+      offerValidation.parsed.discountPercent !== null ||
+      offerValidation.parsed.couponCode.length > 0 ||
+      Boolean(editingShop?.communityOffer);
+
     const payload: BusinessPayload = {
       name: form.name.trim(),
       designation: form.designation.trim(),
@@ -160,13 +240,23 @@ export default function RegisterShopModal({
         showWhatsappNumber: Boolean(form.showWhatsappNumber),
         showAddress: Boolean(form.showAddress),
       },
+      ...(hoursState ? { businessHours: hoursState } : {}),
+      ...(hasOfferInput ? { communityOffer: offerValidation.parsed } : {}),
     };
 
     setIsSaving(true);
     setError("");
     try {
       if (isEditing && editingShop) {
-        await updateBusiness(editingShop.id, payload);
+        const { patch } = buildBusinessUpdateDiff(
+          toOriginalBusinessPayload(editingShop),
+          payload
+        );
+        if (Object.keys(patch).length === 0) {
+          onClose();
+          return;
+        }
+        await updateBusiness(editingShop.id, patch);
         onClose();
         return;
       }
@@ -531,9 +621,26 @@ export default function RegisterShopModal({
                 onChangeText={(v) => updateField("productsText", v)}
               />
 
+              <BusinessHoursEditor
+                value={hoursState}
+                onChange={(next) => {
+                  setHoursState(next);
+                  if (error) setError("");
+                }}
+                hasExistingServerHours={Boolean(editingShop?.businessHours)}
+              />
+
+              <CommunityOfferEditor
+                value={offerDraft}
+                onChange={(next) => {
+                  setOfferDraft(next);
+                  if (error) setError("");
+                }}
+              />
+
               <Text style={styles.sectionHeading}>PUBLIC VISIBILITY</Text>
               <View style={styles.switchRow}>
-                <Text style={styles.switchLabel}>Show Address publicly</Text>
+                <Text style={styles.switchLabel}>Show Address &amp; Map publicly</Text>
                 <Switch
                   value={form.showAddress}
                   onValueChange={(v) => updateField("showAddress", v)}
@@ -553,6 +660,13 @@ export default function RegisterShopModal({
                   onValueChange={(v) => updateField("showWhatsappNumber", v)}
                 />
               </View>
+
+              {isEditing && editingShop?.approvalStatus === "approved" ? (
+                <Text style={{ fontSize: 11, color: "#475569", lineHeight: 15 }}>
+                  Note: Business hours, offers, description, aur visibility updates
+                  minor edits hain — approval aur QR code active rahenge.
+                </Text>
+              ) : null}
 
               <View style={styles.footerBtns}>
                 <Pressable onPress={onClose} style={styles.cancelBtn}>

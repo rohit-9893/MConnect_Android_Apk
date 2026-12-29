@@ -10,14 +10,18 @@ import {
   Text,
   View,
 } from "react-native";
+import {
+  BusinessHoursDetailView,
+  CommunityOfferBanner,
+} from "@/components/business/BusinessInfoSections";
 import RemoteImageAvatar from "@/components/common/RemoteImageAvatar";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
 import { useMConnect } from "@/context/MConnectContext";
 import { businessesApi } from "@/services/api";
 import type {
-  BusinessHours,
-  LinkedBusinessSummary,
   Member,
+  PublicCommunityOffer,
+  PublicLinkedBusinessSummary,
   Shop,
 } from "@/types/mconnect";
 import {
@@ -40,56 +44,28 @@ function getInitials(name = ""): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-function getTodayDayKeyIst(): keyof BusinessHours["days"] {
-  try {
-    const day = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Kolkata",
-      weekday: "long",
-    })
-      .format(new Date())
-      .toLowerCase();
-    const valid = [
-      "monday",
-      "tuesday",
-      "wednesday",
-      "thursday",
-      "friday",
-      "saturday",
-      "sunday",
-    ];
-    if (valid.includes(day)) {
-      return day as keyof BusinessHours["days"];
-    }
-  } catch {
-    // Fallback to local weekday below
-  }
-  const idx = new Date().getDay();
-  const keys: Array<keyof BusinessHours["days"]> = [
-    "sunday",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-  ];
-  return keys[idx] || "monday";
-}
-
-function formatTodayHoursLabel(hours?: BusinessHours | null): string | null {
-  if (!hours?.days) return null;
-  const todayKey = getTodayDayKeyIst();
-  const entry = hours.days[todayKey];
-  if (!entry) return null;
-  if (entry.isClosed) return "Today: Closed";
-  if (entry.openTime && entry.closeTime) {
-    return `Today: ${entry.openTime} – ${entry.closeTime}`;
+function getPublicOffer(shop: Shop): PublicCommunityOffer | null {
+  if (shop.publicCommunityOffer) return shop.publicCommunityOffer;
+  if (shop.communityOffer?.enabled && shop.communityOffer.title) {
+    return {
+      enabled: true,
+      title: shop.communityOffer.title,
+      ...(shop.communityOffer.description
+        ? { description: shop.communityOffer.description }
+        : {}),
+      ...(typeof shop.communityOffer.discountPercent === "number"
+        ? { discountPercent: shop.communityOffer.discountPercent }
+        : {}),
+      ...(shop.communityOffer.couponCode
+        ? { couponCode: shop.communityOffer.couponCode }
+        : {}),
+    };
   }
   return null;
 }
 
 function summaryToFallbackShop(
-  summary: LinkedBusinessSummary,
+  summary: PublicLinkedBusinessSummary,
   member: Member
 ): Shop {
   return {
@@ -100,7 +76,7 @@ function summaryToFallbackShop(
     kshetra: summary.kshetra,
     description: "",
     address: "",
-    mapUrl: summary.mapUrl,
+    mapUrl: summary.mapUrl || "",
     website: summary.website,
     logoUrl: summary.logoUrl,
     products: [],
@@ -109,7 +85,7 @@ function summaryToFallbackShop(
     ownerName: member.name,
     isPrimary: summary.isPrimary,
     businessHours: summary.businessHours ?? null,
-    communityOffer: summary.communityOffer ?? null,
+    publicCommunityOffer: summary.communityOffer ?? null,
   };
 }
 
@@ -129,8 +105,7 @@ function ShopDetailBlock({
   const products = Array.isArray(shop.products) ? shop.products : [];
   const callNumber = shop.mobile;
   const waNumber = shop.whatsappNumber || shop.mobile;
-  const todayHours = formatTodayHoursLabel(shop.businessHours);
-  const offer = shop.communityOffer?.enabled ? shop.communityOffer : null;
+  const offer = getPublicOffer(shop);
 
   return (
     <View style={styles.bizCard}>
@@ -175,35 +150,10 @@ function ShopDetailBlock({
           <Text style={styles.bizDescription}>{shop.description}</Text>
         ) : null}
 
-        {offer ? (
-          <View style={styles.offerBox}>
-            <View style={styles.offerTop}>
-              <Ionicons
-                name="pricetag"
-                size={14}
-                color={MCONNECT_COLORS.goldDark}
-              />
-              <Text style={styles.offerTitle}>
-                {offer.title || "Samaj Offer"}
-                {offer.discountPercent ? ` · ${offer.discountPercent}% OFF` : ""}
-              </Text>
-              {offer.couponCode ? (
-                <View style={styles.couponBadge}>
-                  <Text style={styles.couponText}>{offer.couponCode}</Text>
-                </View>
-              ) : null}
-            </View>
-            {offer.description ? (
-              <Text style={styles.offerDesc}>{offer.description}</Text>
-            ) : null}
-          </View>
-        ) : null}
+        {offer ? <CommunityOfferBanner offer={offer} /> : null}
 
-        {todayHours ? (
-          <View style={styles.detailLine}>
-            <Ionicons name="time-outline" size={14} color="#475569" />
-            <Text style={styles.detailText}>{todayHours}</Text>
-          </View>
+        {shop.businessHours ? (
+          <BusinessHoursDetailView hours={shop.businessHours} />
         ) : null}
 
         {shop.address || shop.mapUrl ? (

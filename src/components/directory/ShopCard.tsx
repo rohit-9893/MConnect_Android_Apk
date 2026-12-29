@@ -1,6 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  BusinessHoursDetailView,
+  CommunityOfferBanner,
+  CompactHoursPill,
+  CompactOfferBadge,
+} from "@/components/business/BusinessInfoSections";
 import RemoteImageAvatar from "@/components/common/RemoteImageAvatar";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
 import type { Shop } from "@/types/mconnect";
@@ -26,10 +32,11 @@ function ShopCard({
   onArchive,
   onOpenDetail,
 }: ShopCardProps) {
+  const [showDetails, setShowDetails] = useState(false);
   const products = Array.isArray(shop.products) ? shop.products : [];
   const callNumber = shop.mobile;
   const waNumber = shop.whatsappNumber || shop.mobile;
-  const offer = shop.communityOffer?.enabled ? shop.communityOffer : null;
+  const publicOffer = shop.publicCommunityOffer ?? null;
 
   const handleConfirmArchive = () => {
     Alert.alert(
@@ -85,17 +92,10 @@ function ShopCard({
         </View>
 
         <View style={styles.summaryArea}>
-          {offer ? (
-            <View style={styles.offerPill}>
-              <Ionicons
-                name="pricetag"
-                size={12}
-                color={MCONNECT_COLORS.goldDark}
-              />
-              <Text numberOfLines={1} style={styles.offerPillText}>
-                {offer.title || "Samaj Offer"}
-                {offer.discountPercent ? ` · ${offer.discountPercent}% OFF` : ""}
-              </Text>
+          {publicOffer || shop.businessHours ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              <CompactOfferBadge offer={publicOffer} />
+              <CompactHoursPill hours={shop.businessHours} />
             </View>
           ) : null}
 
@@ -167,6 +167,26 @@ function ShopCard({
           </Pressable>
         ) : null}
 
+        <Pressable
+          onPress={() => setShowDetails((prev) => !prev)}
+          style={styles.inlineToggleBtn}
+        >
+          <Ionicons
+            name={showDetails ? "chevron-up" : "time-outline"}
+            size={14}
+            color={MCONNECT_COLORS.navy}
+          />
+          <Text style={styles.inlineToggleText}>
+            {showDetails ? "Hide Details & Hours" : "View Hours & Offer Details"}
+          </Text>
+        </Pressable>
+
+        {showDetails ? (
+          <View style={{ gap: 8 }}>
+            <CommunityOfferBanner offer={publicOffer} />
+            <BusinessHoursDetailView hours={shop.businessHours} />
+          </View>
+        ) : null}
         {/* Contact Actions (shown when visible) */}
         {callNumber || waNumber ? (
           <View style={styles.actionsRow}>
@@ -297,22 +317,21 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 8,
   },
-  offerPill: {
+  inlineToggleBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 5,
-    alignSelf: "flex-start",
-    backgroundColor: "#FFFBEB",
+    paddingVertical: 7,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: MCONNECT_COLORS.goldBorder,
-    borderRadius: 7,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    borderColor: MCONNECT_COLORS.border,
+    backgroundColor: "#F8FAFC",
   },
-  offerPillText: {
-    fontSize: 11,
+  inlineToggleText: {
+    fontSize: 12,
     fontWeight: "700",
-    color: "#78350F",
+    color: MCONNECT_COLORS.navy,
   },
   tapHintRow: {
     flexDirection: "row",

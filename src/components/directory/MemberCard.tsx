@@ -2,13 +2,21 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import RemoteImageAvatar from "@/components/common/RemoteImageAvatar";
+import {
+  CompactHoursPill,
+  CompactOfferBadge,
+} from "@/components/business/BusinessInfoSections";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
-import type { Member, Shop } from "@/types/mconnect";
+import type {
+  Member,
+  PublicLinkedBusinessSummary,
+  Shop,
+} from "@/types/mconnect";
 import {
   buildAllowlistedSharePayload,
   resolveCardBusinessDisplay,
 } from "@/utils/cardPrivacy";
-import { callPhoneNumber, openWhatsAppChat } from "@/utils/linking";
+import { callPhoneNumber, openMapsLocation, openWhatsAppChat } from "@/utils/linking";
 import { saveOrShareVcf } from "@/utils/vcf";
 
 interface MemberCardProps {
@@ -38,16 +46,19 @@ function MemberCard({
   const initials = getInitials(member.name);
   const sharePayload = buildAllowlistedSharePayload(member, null);
   const businessDisplay = resolveCardBusinessDisplay(member, null);
-  const address = businessDisplay.businessAddress;
-  const products = businessDisplay.products;
+  const showBusinessInfo = member.visibility?.showBusinessInfo !== false;
+  const linkedBusinesses: PublicLinkedBusinessSummary[] =
+    showBusinessInfo && Array.isArray(member.linkedBusinesses)
+      ? member.linkedBusinesses
+      : [];
+  const hasRegisteredBusinesses = linkedBusinesses.length > 0;
+  const address = hasRegisteredBusinesses ? "" : businessDisplay.businessAddress;
+  const products = hasRegisteredBusinesses ? [] : businessDisplay.products;
   const hasPublicMobile = Boolean(sharePayload.mobile);
   const shortMobile = formatDisplayMobile(sharePayload.mobile);
 
-  const linkedSummaries = Array.isArray(member.linkedBusinesses)
-    ? member.linkedBusinesses
-    : [];
   const primarySummary =
-    linkedSummaries.find((b) => b.isPrimary) || linkedSummaries[0] || null;
+    linkedBusinesses.find((b) => b.isPrimary) || linkedBusinesses[0] || null;
   const matchedPrimaryShop = primarySummary
     ? linkedShops.find((s) => s.id === primarySummary.id) || null
     : null;
@@ -100,38 +111,50 @@ function MemberCard({
 
         {/* Card Summary Details */}
         <View style={styles.summaryBody}>
-          {linkedSummaries.length > 0 && primarySummary ? (
-            <View style={styles.linkedShopBox}>
-              <View style={styles.linkedShopTop}>
-                <Ionicons
-                  name="storefront-outline"
-                  size={15}
-                  color={MCONNECT_COLORS.navy}
-                />
-                <Text numberOfLines={1} style={styles.linkedShopTitle}>
-                  {primarySummary.name}
-                  {linkedSummaries.length > 1
-                    ? ` (+${linkedSummaries.length - 1} more)`
-                    : ""}
-                </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={15}
-                  color={MCONNECT_COLORS.goldDark}
-                />
-              </View>
-              <Text numberOfLines={1} style={styles.linkedShopSub}>
-                {[
-                  primarySummary.category,
-                  matchedPrimaryShop?.products?.slice(0, 2).join(", "),
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "Tap for shop details & order"}
-              </Text>
+          {hasRegisteredBusinesses ? (
+            <View style={{ gap: 8 }}>
+              {linkedBusinesses.map((biz) => (
+                <View key={biz.id} style={styles.registeredBizCard}>
+                  <View style={styles.registeredBizTop}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.businessName, { flex: 1 }]}
+                    >
+                      {biz.name}
+                      {biz.isPrimary ? " ★" : ""}
+                    </Text>
+                    <View style={styles.registeredBadge}>
+                      <Text style={styles.registeredBadgeText}>Registered</Text>
+                    </View>
+                  </View>
+                  <Text numberOfLines={1} style={styles.businessMeta}>
+                    {[biz.designation, biz.category, biz.kshetra]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  <View style={styles.registeredMetaRow}>
+                    <CompactOfferBadge offer={biz.communityOffer} />
+                    <CompactHoursPill hours={biz.businessHours} />
+                    {biz.mapUrl ? (
+                      <Pressable
+                        onPress={() => openMapsLocation(biz.mapUrl!, biz.name)}
+                        style={styles.inlineMapBtn}
+                      >
+                        <Ionicons
+                          name="location-outline"
+                          size={12}
+                          color="#1D4ED8"
+                        />
+                        <Text style={styles.inlineMapText}>Map</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
+              ))}
             </View>
-          ) : null}
-
-          {businessDisplay.hasBusinessInfo && businessDisplay.businessName ? (
+          ) : showBusinessInfo &&
+            businessDisplay.hasBusinessInfo &&
+            businessDisplay.businessName ? (
             <View style={styles.infoRow}>
               <Ionicons
                 name="briefcase-outline"
@@ -147,6 +170,7 @@ function MemberCard({
                   {[businessDisplay.designation, businessDisplay.category]
                     .filter(Boolean)
                     .join(" · ")}
+                  {" · Profile Info (Legacy)"}
                 </Text>
               </View>
             </View>
@@ -183,7 +207,7 @@ function MemberCard({
 
           <View style={styles.tapHintRow}>
             <Text style={styles.tapHintText}>
-              {linkedSummaries.length > 0
+              {linkedBusinesses.length > 0
                 ? "Tap card for shop products, Call & WhatsApp order"
                 : "Tap card to view full Sadasya details"}
             </Text>
@@ -270,7 +294,7 @@ function MemberCard({
                 color={MCONNECT_COLORS.textMuted}
               />
               <Text style={styles.privateContactText}>
-                {linkedSummaries.length > 0
+                {linkedBusinesses.length > 0
                   ? "View Shop Contact & Details"
                   : "Mobile contact private · View Details"}
               </Text>
@@ -396,30 +420,49 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     gap: 9,
   },
-  linkedShopBox: {
-    backgroundColor: "#FFFBEB",
+  registeredBizCard: {
+    backgroundColor: "#F8FAFC",
     borderWidth: 1,
-    borderColor: MCONNECT_COLORS.goldBorder,
-    borderRadius: 11,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 2,
+    borderColor: MCONNECT_COLORS.border,
+    borderRadius: 10,
+    padding: 9,
+    gap: 4,
   },
-  linkedShopTop: {
+  registeredBizTop: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 6,
   },
-  linkedShopTitle: {
-    flex: 1,
-    fontSize: 13.5,
-    fontWeight: "800",
-    color: MCONNECT_COLORS.navy,
+  registeredBadge: {
+    backgroundColor: MCONNECT_COLORS.whatsappBg,
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.whatsappBorder,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 999,
   },
-  linkedShopSub: {
-    fontSize: 11.5,
-    color: "#78350F",
-    marginLeft: 21,
+  registeredBadgeText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: MCONNECT_COLORS.whatsapp,
+  },
+  registeredMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  inlineMapBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  inlineMapText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1D4ED8",
   },
   tapHintRow: {
     flexDirection: "row",

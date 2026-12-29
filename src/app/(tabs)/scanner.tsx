@@ -11,6 +11,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  BusinessHoursDetailView,
+  CommunityOfferBanner,
+} from "@/components/business/BusinessInfoSections";
 import CustomCameraModal from "@/components/common/CustomCameraModal";
 import MConnectTopBar from "@/components/layout/MConnectTopBar";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
@@ -281,6 +285,14 @@ export default function ScannerScreen() {
                       : ""}
                   </Text>
                 ) : null}
+
+                <CommunityOfferBanner
+                  offer={scanResult.business.publicCommunityOffer}
+                />
+
+                <BusinessHoursDetailView
+                  hours={scanResult.business.businessHours}
+                />
 
                 <View style={styles.quickActionGrid}>
                   {scanResult.business.mobile ? (

@@ -13,6 +13,10 @@ import {
 } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  CompactHoursPill,
+  CompactOfferBadge,
+} from "@/components/business/BusinessInfoSections";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
 import { useMConnect } from "@/context/MConnectContext";
 import type { Shop } from "@/types/mconnect";
@@ -224,6 +228,37 @@ export default function MyBusinessesScreen() {
                   </Pressable>
                 </View>
               ) : null}
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                <CompactHoursPill
+                  hours={shop.businessHours}
+                  showMissingLabel={true}
+                />
+                {shop.communityOffer?.enabled ? (
+                  <CompactOfferBadge offer={shop.publicCommunityOffer} />
+                ) : shop.communityOffer?.title ? (
+                  <View
+                    style={{
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 999,
+                      backgroundColor: "#F1F5F9",
+                      borderWidth: 1,
+                      borderColor: "#CBD5E1",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: "700",
+                        color: "#475569",
+                      }}
+                    >
+                      Offer Draft (Disabled): {shop.communityOffer.title}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
 
               {showQr ? (
                 <View style={styles.qrPreviewBox}>
