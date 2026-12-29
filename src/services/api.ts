@@ -3,14 +3,18 @@ import { Platform } from "react-native";
 import type {
   AnalyticsRangeParams,
   AuthUser,
+  BusinessHours,
   BusinessNotificationPreferences,
   BusinessPayload,
   BusinessQrAnalytics,
   BusinessQrScansPage,
   BusinessQrStatus,
   CardThemeId,
+  CommunityOffer,
   Member,
   MemberProfilePayload,
+  PublicCommunityOffer,
+  PublicLinkedBusinessSummary,
   QrScanSource,
   RecordQrScanPayload,
   RecordQrScanResult,
@@ -77,6 +81,29 @@ export class ApiError extends Error {
   }
 }
 
+interface RawCommunityOffer {
+  enabled?: boolean;
+  title?: string;
+  description?: string;
+  discountPercent?: number | null;
+  couponCode?: string;
+}
+
+interface RawPublicLinkedBusiness {
+  id?: string;
+  _id?: string;
+  name?: string;
+  designation?: string;
+  category?: string;
+  kshetra?: string;
+  logoUrl?: string;
+  website?: string;
+  mapUrl?: string;
+  isPrimary?: boolean;
+  businessHours?: BusinessHours | null;
+  communityOffer?: RawCommunityOffer | null;
+}
+
 interface RawBackendMember {
   id?: string;
   _id?: string;
@@ -100,6 +127,7 @@ interface RawBackendMember {
     website?: string;
     products?: string[];
   } | null;
+  businesses?: RawPublicLinkedBusiness[];
   visibility?: {
     showMobile?: boolean;
     showHomeAddress?: boolean;
@@ -137,6 +165,8 @@ interface RawBackendBusiness {
     showWhatsappNumber?: boolean;
     showAddress?: boolean;
   };
+  businessHours?: BusinessHours | null;
+  communityOffer?: RawCommunityOffer | null;
   owner?: {
     fullName?: string;
     gotra?: string;
@@ -145,6 +175,61 @@ interface RawBackendBusiness {
   } | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+}
+
+function mapPublicCommunityOffer(
+  raw?: RawCommunityOffer | null
+): PublicCommunityOffer | undefined {
+  if (!raw || raw.enabled !== true || typeof raw.title !== "string") {
+    return undefined;
+  }
+  const offer: PublicCommunityOffer = {
+    enabled: true,
+    title: raw.title,
+  };
+  if (typeof raw.description === "string" && raw.description.length > 0) {
+    offer.description = raw.description;
+  }
+  if (typeof raw.discountPercent === "number" && Number.isInteger(raw.discountPercent)) {
+    offer.discountPercent = raw.discountPercent;
+  }
+  if (typeof raw.couponCode === "string" && raw.couponCode.length > 0) {
+    offer.couponCode = raw.couponCode;
+  }
+  return offer;
+}
+
+function mapOwnerCommunityOffer(
+  raw?: RawCommunityOffer | null
+): CommunityOffer | null {
+  if (!raw) return null;
+  return {
+    enabled: Boolean(raw.enabled),
+    title: typeof raw.title === "string" ? raw.title : "",
+    description: typeof raw.description === "string" ? raw.description : "",
+    discountPercent:
+      typeof raw.discountPercent === "number" ? raw.discountPercent : null,
+    couponCode: typeof raw.couponCode === "string" ? raw.couponCode : "",
+  };
+}
+
+function mapPublicLinkedBusiness(
+  raw: RawPublicLinkedBusiness
+): PublicLinkedBusinessSummary {
+  const publicOffer = mapPublicCommunityOffer(raw.communityOffer);
+  return {
+    id: String(raw.id || raw._id || ""),
+    name: raw.name || "",
+    designation: raw.designation || "",
+    category: raw.category || "",
+    kshetra: raw.kshetra || "",
+    logoUrl: raw.logoUrl || "",
+    website: raw.website || "",
+    ...(raw.mapUrl !== undefined ? { mapUrl: raw.mapUrl } : {}),
+    isPrimary: Boolean(raw.isPrimary),
+    businessHours: raw.businessHours ?? null,
+    ...(publicOffer ? { communityOffer: publicOffer } : {}),
+  };
 }
 
 export function mapBackendMember(
@@ -182,6 +267,9 @@ export function mapBackendMember(
           showProfilePhoto: raw.visibility.showProfilePhoto ?? true,
         }
       : undefined,
+    linkedBusinesses: Array.isArray(raw.businesses)
+      ? raw.businesses.map(mapPublicLinkedBusiness)
+      : undefined,
     createdAt: raw.createdAt || null,
     updatedAt: raw.updatedAt || null,
   };
@@ -189,6 +277,7 @@ export function mapBackendMember(
 
 export function mapBackendBusiness(raw: RawBackendBusiness): Shop {
   const phone = raw.businessPhone || raw.whatsappNumber || "";
+  const isOwnerShape = Boolean(raw.approvalStatus || raw.visibility);
   return {
     id: String(raw.id || raw._id || ""),
     name: raw.name || "",
@@ -218,6 +307,9 @@ export function mapBackendBusiness(raw: RawBackendBusiness): Shop {
           showAddress: raw.visibility.showAddress ?? true,
         }
       : undefined,
+    businessHours: raw.businessHours ?? null,
+    communityOffer: isOwnerShape ? mapOwnerCommunityOffer(raw.communityOffer) : null,
+    publicCommunityOffer: mapPublicCommunityOffer(raw.communityOffer) ?? null,
     createdAt: raw.createdAt || null,
     updatedAt: raw.updatedAt || null,
   };

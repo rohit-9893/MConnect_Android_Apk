@@ -1,6 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
-import React, { memo } from "react";
+import React, { memo, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  BusinessHoursDetailView,
+  CommunityOfferBanner,
+  CompactHoursPill,
+  CompactOfferBadge,
+} from "@/components/business/BusinessInfoSections";
 import RemoteImageAvatar from "@/components/common/RemoteImageAvatar";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
 import type { Shop } from "@/types/mconnect";
@@ -19,9 +25,11 @@ interface ShopCardProps {
 }
 
 function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
+  const [showDetails, setShowDetails] = useState(false);
   const products = Array.isArray(shop.products) ? shop.products : [];
   const callNumber = shop.mobile;
   const waNumber = shop.whatsappNumber || shop.mobile;
+  const publicOffer = shop.publicCommunityOffer ?? null;
 
   const handleConfirmArchive = () => {
     Alert.alert(
@@ -73,6 +81,13 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
       </View>
 
       <View style={styles.body}>
+        {publicOffer || shop.businessHours ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+            <CompactOfferBadge offer={publicOffer} />
+            <CompactHoursPill hours={shop.businessHours} />
+          </View>
+        ) : null}
+
         {shop.description ? (
           <Text numberOfLines={2} style={styles.descriptionText}>
             {shop.description}
@@ -126,6 +141,43 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
                 <Text style={styles.tagText}>{item}</Text>
               </View>
             ))}
+          </View>
+        ) : null}
+
+        <Pressable
+          onPress={() => setShowDetails((prev) => !prev)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 5,
+            paddingVertical: 7,
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: MCONNECT_COLORS.border,
+            backgroundColor: "#F8FAFC",
+          }}
+        >
+          <Ionicons
+            name={showDetails ? "chevron-up" : "time-outline"}
+            size={14}
+            color={MCONNECT_COLORS.navy}
+          />
+          <Text
+            style={{
+              fontSize: 12,
+              fontWeight: "700",
+              color: MCONNECT_COLORS.navy,
+            }}
+          >
+            {showDetails ? "Hide Details & Hours" : "View Hours & Offer Details"}
+          </Text>
+        </Pressable>
+
+        {showDetails ? (
+          <View style={{ gap: 8 }}>
+            <CommunityOfferBanner offer={publicOffer} />
+            <BusinessHoursDetailView hours={shop.businessHours} />
           </View>
         ) : null}
 

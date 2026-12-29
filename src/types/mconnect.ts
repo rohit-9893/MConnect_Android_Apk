@@ -46,6 +46,73 @@ export interface BusinessVisibility {
   showAddress: boolean;
 }
 
+export type BusinessDayKey =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export interface BusinessDayHours {
+  isClosed: boolean;
+  openTime: string | null;
+  closeTime: string | null;
+}
+
+export interface BusinessHours {
+  timezone: "Asia/Kolkata";
+  days: Record<BusinessDayKey, BusinessDayHours>;
+}
+
+export interface BusinessHoursInput {
+  timezone?: "Asia/Kolkata";
+  days: Partial<Record<BusinessDayKey, Partial<BusinessDayHours>>>;
+}
+
+export interface CommunityOffer {
+  enabled: boolean;
+  title: string;
+  description: string;
+  discountPercent: number | null;
+  couponCode: string;
+}
+
+export interface CommunityOfferInput {
+  enabled?: boolean;
+  title?: string;
+  description?: string;
+  discountPercent?: number | null;
+  couponCode?: string | null;
+}
+
+export interface PublicCommunityOffer {
+  enabled: true;
+  title: string;
+  description?: string;
+  discountPercent?: number;
+  couponCode?: string;
+}
+
+/**
+ * Strictly matches backend `PublicLinkedBusinessSummary` inside `GET /members`
+ * and `GET /members/:id`. Never fabricates ownership, visibility, or approval fields.
+ */
+export interface PublicLinkedBusinessSummary {
+  id: string;
+  name: string;
+  designation: string;
+  category: string;
+  kshetra: string;
+  logoUrl: string;
+  website: string;
+  mapUrl?: string;
+  isPrimary: boolean;
+  businessHours: BusinessHours | null;
+  communityOffer?: PublicCommunityOffer;
+}
+
 export interface Member {
   id: string;
   name: string;
@@ -70,6 +137,8 @@ export interface Member {
   approvalStatus?: ApprovalStatus;
   rejectionReason?: string;
   visibility?: MemberVisibility;
+  /** Read-only publicly eligible businesses linked via backend ownerMemberId/ownerUserId. */
+  linkedBusinesses?: PublicLinkedBusinessSummary[];
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -202,6 +271,11 @@ export interface Shop {
   approvalStatus?: ApprovalStatus;
   rejectionReason?: string;
   visibility?: BusinessVisibility;
+  businessHours?: BusinessHours | null;
+  /** Full config returned on owner/admin endpoints (includes disabled drafts). */
+  communityOffer?: CommunityOffer | null;
+  /** Enabled-only offer returned on public directory / detail / QR endpoints. */
+  publicCommunityOffer?: PublicCommunityOffer | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -242,4 +316,6 @@ export interface BusinessPayload {
   businessPhone?: string | null;
   whatsappNumber?: string | null;
   visibility?: Partial<BusinessVisibility>;
+  businessHours?: BusinessHoursInput;
+  communityOffer?: CommunityOfferInput;
 }

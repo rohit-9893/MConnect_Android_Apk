@@ -2,13 +2,17 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import RemoteImageAvatar from "@/components/common/RemoteImageAvatar";
+import {
+  CompactHoursPill,
+  CompactOfferBadge,
+} from "@/components/business/BusinessInfoSections";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
-import type { Member } from "@/types/mconnect";
+import type { Member, PublicLinkedBusinessSummary } from "@/types/mconnect";
 import {
   buildAllowlistedSharePayload,
   resolveCardBusinessDisplay,
 } from "@/utils/cardPrivacy";
-import { callPhoneNumber, openWhatsAppChat } from "@/utils/linking";
+import { callPhoneNumber, openMapsLocation, openWhatsAppChat } from "@/utils/linking";
 import { saveOrShareVcf } from "@/utils/vcf";
 
 interface MemberCardProps {
@@ -31,8 +35,14 @@ function MemberCard({ member, onViewCard }: MemberCardProps) {
   const initials = getInitials(member.name);
   const sharePayload = buildAllowlistedSharePayload(member, null);
   const businessDisplay = resolveCardBusinessDisplay(member, null);
-  const address = businessDisplay.businessAddress;
-  const products = businessDisplay.products;
+  const showBusinessInfo = member.visibility?.showBusinessInfo !== false;
+  const linkedBusinesses: PublicLinkedBusinessSummary[] =
+    showBusinessInfo && Array.isArray(member.linkedBusinesses)
+      ? member.linkedBusinesses
+      : [];
+  const hasRegisteredBusinesses = linkedBusinesses.length > 0;
+  const address = hasRegisteredBusinesses ? "" : businessDisplay.businessAddress;
+  const products = hasRegisteredBusinesses ? [] : businessDisplay.products;
   const hasPublicMobile = Boolean(sharePayload.mobile);
   const shortMobile = formatDisplayMobile(sharePayload.mobile);
 
@@ -77,7 +87,102 @@ function MemberCard({ member, onViewCard }: MemberCardProps) {
 
       {/* Card Body */}
       <View style={styles.cardBody}>
-        {businessDisplay.hasBusinessInfo && businessDisplay.businessName ? (
+        {hasRegisteredBusinesses ? (
+          <View style={{ gap: 8 }}>
+            {linkedBusinesses.map((biz) => (
+              <View
+                key={biz.id}
+                style={{
+                  backgroundColor: "#F8FAFC",
+                  borderWidth: 1,
+                  borderColor: MCONNECT_COLORS.border,
+                  borderRadius: 10,
+                  padding: 9,
+                  gap: 4,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 6,
+                  }}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.businessName, { flex: 1 }]}
+                  >
+                    {biz.name}
+                    {biz.isPrimary ? " ★" : ""}
+                  </Text>
+                  <View
+                    style={{
+                      backgroundColor: MCONNECT_COLORS.whatsappBg,
+                      borderWidth: 1,
+                      borderColor: MCONNECT_COLORS.whatsappBorder,
+                      paddingHorizontal: 6,
+                      paddingVertical: 1.5,
+                      borderRadius: 999,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: "800",
+                        color: MCONNECT_COLORS.whatsapp,
+                      }}
+                    >
+                      Registered
+                    </Text>
+                  </View>
+                </View>
+                <Text numberOfLines={1} style={styles.businessMeta}>
+                  {[biz.designation, biz.category, biz.kshetra]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 6,
+                    marginTop: 2,
+                  }}
+                >
+                  <CompactOfferBadge offer={biz.communityOffer} />
+                  <CompactHoursPill hours={biz.businessHours} />
+                  {biz.mapUrl ? (
+                    <Pressable
+                      onPress={() => openMapsLocation(biz.mapUrl!, biz.name)}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 3,
+                      }}
+                    >
+                      <Ionicons
+                        name="location-outline"
+                        size={12}
+                        color="#1D4ED8"
+                      />
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "700",
+                          color: "#1D4ED8",
+                        }}
+                      >
+                        Map
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : showBusinessInfo && businessDisplay.hasBusinessInfo && businessDisplay.businessName ? (
           <View style={styles.infoRow}>
             <Ionicons
               name="briefcase-outline"
@@ -93,6 +198,7 @@ function MemberCard({ member, onViewCard }: MemberCardProps) {
                 {[businessDisplay.designation, businessDisplay.category]
                   .filter(Boolean)
                   .join(" · ")}
+                {" · Profile Info (Legacy)"}
               </Text>
             </View>
           </View>
