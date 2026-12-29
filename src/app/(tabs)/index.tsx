@@ -39,12 +39,15 @@ export default function DirectoryScreen() {
     isAuthenticated,
     ownProfile,
     refreshDirectory,
+    refreshOwnAccount,
     isBusinessOwnedByUser,
     archiveBusiness,
     setSelectedCardMemberId,
     openAuthModal,
     openProfileModal,
     openBusinessModal,
+    openMemberDetail,
+    openShopDetail,
   } = useMConnect();
 
   const {
@@ -113,6 +116,21 @@ export default function DirectoryScreen() {
     },
     [openBusinessModal]
   );
+
+  const shopsById = useMemo(() => {
+    const map = new Map<string, Shop>();
+    for (const s of shops) {
+      map.set(s.id, s);
+    }
+    return map;
+  }, [shops]);
+
+  const handlePullRefresh = useCallback(() => {
+    Promise.all([
+      refreshDirectory(),
+      isAuthenticated ? refreshOwnAccount().catch(() => {}) : Promise.resolve(),
+    ]).catch(() => {});
+  }, [isAuthenticated, refreshDirectory, refreshOwnAccount]);
 
   const handleArchiveShop = useCallback(
     (shopId: string) => {
@@ -277,12 +295,22 @@ export default function DirectoryScreen() {
             </View>
           );
 
-        case "member":
+        case "member": {
+          const memberLinkedShops = (item.item.linkedBusinesses || [])
+            .map((summary) => shopsById.get(summary.id))
+            .filter((s): s is Shop => Boolean(s));
+
           return (
             <View style={styles.cardInset}>
-              <MemberCard member={item.item} onViewCard={handleViewCard} />
+              <MemberCard
+                member={item.item}
+                linkedShops={memberLinkedShops}
+                onViewCard={handleViewCard}
+                onOpenDetail={openMemberDetail}
+              />
             </View>
           );
+        }
 
         case "shop-header":
           return (
@@ -351,6 +379,7 @@ export default function DirectoryScreen() {
                 canManage={isBusinessOwnedByUser(item.item)}
                 onEdit={handleEditShop}
                 onArchive={handleArchiveShop}
+                onOpenDetail={openShopDetail}
               />
             </View>
           );
@@ -372,6 +401,9 @@ export default function DirectoryScreen() {
       isBusinessOwnedByUser,
       openAuthModal,
       openProfileModal,
+      openMemberDetail,
+      openShopDetail,
+      shopsById,
     ]
   );
 
@@ -405,7 +437,7 @@ export default function DirectoryScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isLoadingDirectory}
-            onRefresh={refreshDirectory}
+            onRefresh={handlePullRefresh}
             tintColor={MCONNECT_COLORS.navy}
           />
         }

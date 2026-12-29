@@ -46,6 +46,10 @@ interface PersistedAuthSession {
   user: AuthUser;
 }
 
+export type DirectoryDetailTarget =
+  | { type: "member"; member: Member }
+  | { type: "shop"; shop: Shop };
+
 interface MConnectContextValue {
   isHydrated: boolean;
   apiBaseUrl: string;
@@ -132,6 +136,10 @@ interface MConnectContextValue {
   setEditingMember: (member: Member | null) => void;
   editingShop: Shop | null;
   setEditingShop: (shop: Shop | null) => void;
+  detailTarget: DirectoryDetailTarget | null;
+  openMemberDetail: (member: Member) => void;
+  openShopDetail: (shop: Shop) => void;
+  closeDirectoryDetail: () => void;
 }
 
 interface DirectoryFilterContextValue {
@@ -188,6 +196,8 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
   const [isRegisterShopOpen, setIsRegisterShopOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [editingShop, setEditingShop] = useState<Shop | null>(null);
+  const [detailTarget, setDetailTarget] =
+    useState<DirectoryDetailTarget | null>(null);
 
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = accessToken;
@@ -746,6 +756,18 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
     setSelectedCategory("All Categories");
   }, []);
 
+  const openMemberDetail = useCallback((member: Member) => {
+    setDetailTarget({ type: "member", member });
+  }, []);
+
+  const openShopDetail = useCallback((shop: Shop) => {
+    setDetailTarget({ type: "shop", shop });
+  }, []);
+
+  const closeDirectoryDetail = useCallback(() => {
+    setDetailTarget(null);
+  }, []);
+
   const isAuthenticated = Boolean(authUser && accessToken);
   const displayName = ownProfile?.name || authUser?.email?.split("@")[0] || "";
   const apiBaseUrl = useMemo(() => resolveApiBaseUrl(), []);
@@ -807,6 +829,10 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
       setEditingMember,
       editingShop,
       setEditingShop,
+      detailTarget,
+      openMemberDetail,
+      openShopDetail,
+      closeDirectoryDetail,
     }),
     [
       isHydrated,
@@ -856,6 +882,10 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
       isRegisterShopOpen,
       editingMember,
       editingShop,
+      detailTarget,
+      openMemberDetail,
+      openShopDetail,
+      closeDirectoryDetail,
     ]
   );
 

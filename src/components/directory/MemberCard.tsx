@@ -7,7 +7,11 @@ import {
   CompactOfferBadge,
 } from "@/components/business/BusinessInfoSections";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
-import type { Member, PublicLinkedBusinessSummary } from "@/types/mconnect";
+import type {
+  Member,
+  PublicLinkedBusinessSummary,
+  Shop,
+} from "@/types/mconnect";
 import {
   buildAllowlistedSharePayload,
   resolveCardBusinessDisplay,
@@ -18,7 +22,9 @@ import { saveOrShareVcf } from "@/utils/vcf";
 
 interface MemberCardProps {
   member: Member;
+  linkedShops?: Shop[];
   onViewCard: (memberId: string) => void;
+  onOpenDetail?: (member: Member) => void;
 }
 
 function getInitials(name = ""): string {
@@ -32,7 +38,12 @@ function formatDisplayMobile(mobile = ""): string {
   return mobile.replace(/^\+91/, "");
 }
 
-function MemberCard({ member, onViewCard }: MemberCardProps) {
+function MemberCard({
+  member,
+  linkedShops = [],
+  onViewCard,
+  onOpenDetail,
+}: MemberCardProps) {
   const initials = getInitials(member.name);
   const sharePayload = buildAllowlistedSharePayload(member, null);
   const businessDisplay = resolveCardBusinessDisplay(member, null);
@@ -47,196 +58,173 @@ function MemberCard({ member, onViewCard }: MemberCardProps) {
   const hasPublicMobile = Boolean(sharePayload.mobile);
   const shortMobile = formatDisplayMobile(sharePayload.mobile);
 
+  const primarySummary =
+    linkedBusinesses.find((b) => b.isPrimary) || linkedBusinesses[0] || null;
+  const matchedPrimaryShop = primarySummary
+    ? linkedShops.find((s) => s.id === primarySummary.id) || null
+    : null;
+  const shopOrderWa =
+    matchedPrimaryShop?.whatsappNumber || matchedPrimaryShop?.mobile || "";
+
   return (
     <View style={styles.card}>
-      {/* Navy Card Header */}
-      <View style={styles.cardHeader}>
-        <View style={styles.headerLeft}>
-          <RemoteImageAvatar
-            uri={sharePayload.profilePhoto}
-            containerStyle={styles.avatar}
-            fallback={<Text style={styles.avatarText}>{initials}</Text>}
-          />
-          <View style={styles.identityCol}>
-            <View style={styles.nameRow}>
-              <Text numberOfLines={1} style={styles.memberName}>
-                {member.name}
-              </Text>
-              {member.verified ? (
-                <Ionicons name="checkmark-circle" size={16} color="#34D399" />
-              ) : null}
-            </View>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaText}>
-                {member.gotra || "Maheshwari"}
-              </Text>
-              {member.memberCode ? (
-                <Text style={styles.abmmText}>{member.memberCode}</Text>
-              ) : member.abmmId ? (
-                <Text style={styles.abmmText}>{member.abmmId}</Text>
-              ) : null}
+      {/* Tappable Header + Summary -> opens Member & Linked Shops Detail Sheet */}
+      <Pressable
+        onPress={() => onOpenDetail?.(member)}
+        style={({ pressed }) => pressed && styles.pressedFade}
+      >
+        {/* Navy Card Header */}
+        <View style={styles.cardHeader}>
+          <View style={styles.headerLeft}>
+            <RemoteImageAvatar
+              uri={sharePayload.profilePhoto}
+              containerStyle={styles.avatar}
+              fallback={<Text style={styles.avatarText}>{initials}</Text>}
+            />
+            <View style={styles.identityCol}>
+              <View style={styles.nameRow}>
+                <Text numberOfLines={1} style={styles.memberName}>
+                  {member.name}
+                </Text>
+                {member.verified ? (
+                  <Ionicons name="checkmark-circle" size={16} color="#34D399" />
+                ) : null}
+              </View>
+              <View style={styles.metaRow}>
+                <Text style={styles.metaText}>
+                  {member.gotra || "Maheshwari"}
+                </Text>
+                {member.memberCode ? (
+                  <Text style={styles.abmmText}>{member.memberCode}</Text>
+                ) : member.abmmId ? (
+                  <Text style={styles.abmmText}>{member.abmmId}</Text>
+                ) : null}
+              </View>
             </View>
           </View>
+
+          {formatShortLocationBadge(member.location, member.kshetra) ? (
+            <View style={styles.kshetraBadge}>
+              <Text style={styles.kshetraBadgeText}>
+                {formatShortLocationBadge(member.location, member.kshetra).toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
-        {formatShortLocationBadge(member.location, member.kshetra) ? (
-          <View style={styles.kshetraBadge}>
-            <Text style={styles.kshetraBadgeText}>
-              {formatShortLocationBadge(member.location, member.kshetra).toUpperCase()}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
-      {/* Card Body */}
-      <View style={styles.cardBody}>
-        {hasRegisteredBusinesses ? (
-          <View style={{ gap: 8 }}>
-            {linkedBusinesses.map((biz) => (
-              <View
-                key={biz.id}
-                style={{
-                  backgroundColor: "#F8FAFC",
-                  borderWidth: 1,
-                  borderColor: MCONNECT_COLORS.border,
-                  borderRadius: 10,
-                  padding: 9,
-                  gap: 4,
-                }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 6,
-                  }}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.businessName, { flex: 1 }]}
-                  >
-                    {biz.name}
-                    {biz.isPrimary ? " ★" : ""}
-                  </Text>
-                  <View
-                    style={{
-                      backgroundColor: MCONNECT_COLORS.whatsappBg,
-                      borderWidth: 1,
-                      borderColor: MCONNECT_COLORS.whatsappBorder,
-                      paddingHorizontal: 6,
-                      paddingVertical: 1.5,
-                      borderRadius: 999,
-                    }}
-                  >
+        {/* Card Summary Details */}
+        <View style={styles.summaryBody}>
+          {hasRegisteredBusinesses ? (
+            <View style={{ gap: 8 }}>
+              {linkedBusinesses.map((biz) => (
+                <View key={biz.id} style={styles.registeredBizCard}>
+                  <View style={styles.registeredBizTop}>
                     <Text
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: "800",
-                        color: MCONNECT_COLORS.whatsapp,
-                      }}
+                      numberOfLines={1}
+                      style={[styles.businessName, { flex: 1 }]}
                     >
-                      Registered
+                      {biz.name}
+                      {biz.isPrimary ? " ★" : ""}
                     </Text>
+                    <View style={styles.registeredBadge}>
+                      <Text style={styles.registeredBadgeText}>Registered</Text>
+                    </View>
+                  </View>
+                  <Text numberOfLines={1} style={styles.businessMeta}>
+                    {[biz.designation, biz.category, biz.kshetra]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                  <View style={styles.registeredMetaRow}>
+                    <CompactOfferBadge offer={biz.communityOffer} />
+                    <CompactHoursPill hours={biz.businessHours} />
+                    {biz.mapUrl ? (
+                      <Pressable
+                        onPress={() => openMapsLocation(biz.mapUrl!, biz.name)}
+                        style={styles.inlineMapBtn}
+                      >
+                        <Ionicons
+                          name="location-outline"
+                          size={12}
+                          color="#1D4ED8"
+                        />
+                        <Text style={styles.inlineMapText}>Map</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </View>
+              ))}
+            </View>
+          ) : showBusinessInfo &&
+            businessDisplay.hasBusinessInfo &&
+            businessDisplay.businessName ? (
+            <View style={styles.infoRow}>
+              <Ionicons
+                name="briefcase-outline"
+                size={15}
+                color={MCONNECT_COLORS.goldDark}
+                style={styles.infoIcon}
+              />
+              <View style={styles.infoContent}>
+                <Text numberOfLines={1} style={styles.businessName}>
+                  {businessDisplay.businessName}
+                </Text>
                 <Text numberOfLines={1} style={styles.businessMeta}>
-                  {[biz.designation, biz.category, biz.kshetra]
+                  {[businessDisplay.designation, businessDisplay.category]
                     .filter(Boolean)
                     .join(" · ")}
+                  {" · Profile Info (Legacy)"}
                 </Text>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: 6,
-                    marginTop: 2,
-                  }}
-                >
-                  <CompactOfferBadge offer={biz.communityOffer} />
-                  <CompactHoursPill hours={biz.businessHours} />
-                  {biz.mapUrl ? (
-                    <Pressable
-                      onPress={() => openMapsLocation(biz.mapUrl!, biz.name)}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 3,
-                      }}
-                    >
-                      <Ionicons
-                        name="location-outline"
-                        size={12}
-                        color="#1D4ED8"
-                      />
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "700",
-                          color: "#1D4ED8",
-                        }}
-                      >
-                        Map
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
               </View>
-            ))}
-          </View>
-        ) : showBusinessInfo && businessDisplay.hasBusinessInfo && businessDisplay.businessName ? (
-          <View style={styles.infoRow}>
-            <Ionicons
-              name="briefcase-outline"
-              size={15}
-              color={MCONNECT_COLORS.goldDark}
-              style={styles.infoIcon}
-            />
-            <View style={styles.infoContent}>
-              <Text numberOfLines={1} style={styles.businessName}>
-                {businessDisplay.businessName}
-              </Text>
-              <Text numberOfLines={1} style={styles.businessMeta}>
-                {[businessDisplay.designation, businessDisplay.category]
-                  .filter(Boolean)
-                  .join(" · ")}
-                {" · Profile Info (Legacy)"}
+            </View>
+          ) : null}
+
+          {address ? (
+            <View style={styles.infoRow}>
+              <Ionicons
+                name="location-outline"
+                size={15}
+                color={MCONNECT_COLORS.textMuted}
+                style={styles.infoIcon}
+              />
+              <Text numberOfLines={2} style={styles.addressText}>
+                {address}
               </Text>
             </View>
-          </View>
-        ) : null}
+          ) : null}
 
-        {address ? (
-          <View style={styles.infoRow}>
-            <Ionicons
-              name="location-outline"
-              size={15}
-              color={MCONNECT_COLORS.textMuted}
-              style={styles.infoIcon}
-            />
-            <Text numberOfLines={2} style={styles.addressText}>
-              {address}
+          {products.length > 0 ? (
+            <View style={styles.tagsWrap}>
+              {products.slice(0, 3).map((tag) => (
+                <View key={tag} style={styles.tagChip}>
+                  <Ionicons
+                    name="pricetag-outline"
+                    size={11}
+                    color={MCONNECT_COLORS.goldDark}
+                  />
+                  <Text style={styles.tagText}>{tag}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={styles.tapHintRow}>
+            <Text style={styles.tapHintText}>
+              {linkedBusinesses.length > 0
+                ? "Tap card for shop products, Call & WhatsApp order"
+                : "Tap card to view full Sadasya details"}
             </Text>
+            <Ionicons
+              name="chevron-forward"
+              size={13}
+              color={MCONNECT_COLORS.goldDark}
+            />
           </View>
-        ) : null}
+        </View>
+      </Pressable>
 
-        {products.length > 0 ? (
-          <View style={styles.tagsWrap}>
-            {products.slice(0, 3).map((tag) => (
-              <View key={tag} style={styles.tagChip}>
-                <Ionicons
-                  name="pricetag-outline"
-                  size={11}
-                  color={MCONNECT_COLORS.goldDark}
-                />
-                <Text style={styles.tagText}>{tag}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Action Grid */}
+      {/* Action Grid */}
+      <View style={styles.actionsWrap}>
         <View style={styles.actionsGrid}>
           {hasPublicMobile ? (
             <>
@@ -267,17 +255,53 @@ function MemberCard({ member, onViewCard }: MemberCardProps) {
                 <Text style={styles.waBtnText}>WhatsApp</Text>
               </Pressable>
             </>
+          ) : shopOrderWa && primarySummary ? (
+            <>
+              <Pressable
+                onPress={() =>
+                  callPhoneNumber(matchedPrimaryShop?.mobile || shopOrderWa)
+                }
+                style={[styles.actionBtn, styles.callBtn]}
+              >
+                <Ionicons name="call-outline" size={14} color="#1E293B" />
+                <Text numberOfLines={1} style={styles.callBtnText}>
+                  Call Shop
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() =>
+                  openWhatsAppChat(
+                    shopOrderWa,
+                    `Jai Mahesh! MConnect Directory par aapki shop "${primarySummary.name}" dekhi. Mujhe kuch saman / product ke baare mein jaankari chahiye.`
+                  )
+                }
+                style={[styles.actionBtn, styles.waBtn]}
+              >
+                <Ionicons
+                  name="logo-whatsapp"
+                  size={14}
+                  color={MCONNECT_COLORS.whatsapp}
+                />
+                <Text style={styles.waBtnText}>WhatsApp Order</Text>
+              </Pressable>
+            </>
           ) : (
-            <View style={styles.privateContactBanner}>
+            <Pressable
+              onPress={() => onOpenDetail?.(member)}
+              style={styles.privateContactBanner}
+            >
               <Ionicons
                 name="lock-closed-outline"
                 size={13}
                 color={MCONNECT_COLORS.textMuted}
               />
               <Text style={styles.privateContactText}>
-                Mobile contact private
+                {linkedBusinesses.length > 0
+                  ? "View Shop Contact & Details"
+                  : "Mobile contact private · View Details"}
               </Text>
-            </View>
+            </Pressable>
           )}
 
           <Pressable
@@ -389,6 +413,75 @@ const styles = StyleSheet.create({
   cardBody: {
     padding: 14,
     gap: 10,
+  },
+  pressedFade: {
+    opacity: 0.9,
+  },
+  summaryBody: {
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 9,
+  },
+  registeredBizCard: {
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.border,
+    borderRadius: 10,
+    padding: 9,
+    gap: 4,
+  },
+  registeredBizTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  registeredBadge: {
+    backgroundColor: MCONNECT_COLORS.whatsappBg,
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.whatsappBorder,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+  },
+  registeredBadgeText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: MCONNECT_COLORS.whatsapp,
+  },
+  registeredMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  inlineMapBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  inlineMapText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1D4ED8",
+  },
+  tapHintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 3,
+  },
+  tapHintText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: MCONNECT_COLORS.goldDark,
+  },
+  actionsWrap: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    paddingTop: 2,
   },
   infoRow: {
     flexDirection: "row",
