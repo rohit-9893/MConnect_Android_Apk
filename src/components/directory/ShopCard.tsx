@@ -1,0 +1,386 @@
+import { Ionicons } from "@expo/vector-icons";
+import React, { memo } from "react";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import RemoteImageAvatar from "@/components/common/RemoteImageAvatar";
+import { MCONNECT_COLORS } from "@/constants/mconnect";
+import type { Shop } from "@/types/mconnect";
+import {
+  callPhoneNumber,
+  openMapsLocation,
+  openWebsiteUrl,
+  openWhatsAppChat,
+} from "@/utils/linking";
+
+interface ShopCardProps {
+  shop: Shop;
+  canManage: boolean;
+  onEdit: (shop: Shop) => void;
+  onArchive: (shopId: string) => void;
+}
+
+function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
+  const products = Array.isArray(shop.products) ? shop.products : [];
+  const callNumber = shop.mobile;
+  const waNumber = shop.whatsappNumber || shop.mobile;
+
+  const handleConfirmArchive = () => {
+    Alert.alert(
+      "Archive Business",
+      `Kya aap "${shop.name}" ko directory se archive karna chahte hain?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Archive",
+          style: "destructive",
+          onPress: () => onArchive(shop.id),
+        },
+      ]
+    );
+  };
+
+  return (
+    <View style={styles.card}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <RemoteImageAvatar
+            uri={shop.logoUrl}
+            containerStyle={styles.storeIconBox}
+            fallback={
+              <Ionicons
+                name="storefront"
+                size={18}
+                color={MCONNECT_COLORS.gold}
+              />
+            }
+          />
+          <View style={styles.titleCol}>
+            <Text numberOfLines={1} style={styles.shopName}>
+              {shop.name}
+            </Text>
+            <Text numberOfLines={1} style={styles.shopMeta}>
+              {[shop.category, shop.ownerName].filter(Boolean).join(" · ")}
+            </Text>
+          </View>
+        </View>
+        {shop.kshetra ? (
+          <View style={styles.kshetraPill}>
+            <Text style={styles.kshetraText}>
+              {shop.kshetra.toUpperCase()}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.body}>
+        {shop.description ? (
+          <Text numberOfLines={2} style={styles.descriptionText}>
+            {shop.description}
+          </Text>
+        ) : null}
+
+        {shop.address || shop.mapUrl ? (
+          <View style={styles.addressRow}>
+            <View style={styles.addressLeft}>
+              <Ionicons
+                name="location-outline"
+                size={14}
+                color="#64748B"
+                style={{ marginTop: 2 }}
+              />
+              <Text numberOfLines={2} style={styles.infoText}>
+                {shop.address || `${shop.kshetra}, Indore`}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() =>
+                openMapsLocation(
+                  shop.mapUrl,
+                  shop.address || `${shop.name}, ${shop.kshetra}, Indore`
+                )
+              }
+              style={styles.mapLinkBtn}
+            >
+              <Text style={styles.mapLinkText}>Map</Text>
+              <Ionicons name="open-outline" size={12} color="#1D4ED8" />
+            </Pressable>
+          </View>
+        ) : null}
+
+        {shop.website ? (
+          <Pressable
+            onPress={() => openWebsiteUrl(shop.website)}
+            style={styles.websiteRow}
+          >
+            <Ionicons name="globe-outline" size={14} color="#1D4ED8" />
+            <Text numberOfLines={1} style={styles.websiteText}>
+              {shop.website}
+            </Text>
+          </Pressable>
+        ) : null}
+
+        {products.length > 0 ? (
+          <View style={styles.tagsRow}>
+            {products.slice(0, 4).map((item) => (
+              <View key={item} style={styles.tagChip}>
+                <Text style={styles.tagText}>{item}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {/* Contact Actions (shown when visible) */}
+        {callNumber || waNumber ? (
+          <View style={styles.actionsRow}>
+            {callNumber ? (
+              <Pressable
+                onPress={() => callPhoneNumber(callNumber)}
+                style={[styles.halfBtn, styles.callBtn]}
+              >
+                <Ionicons name="call-outline" size={14} color="#1E293B" />
+                <Text style={styles.callBtnText}>Call Shop</Text>
+              </Pressable>
+            ) : null}
+
+            {waNumber ? (
+              <Pressable
+                onPress={() =>
+                  openWhatsAppChat(
+                    waNumber,
+                    `Jai Mahesh! Saw your business "${shop.name}" on MConnect Indore Directory.`
+                  )
+                }
+                style={[styles.halfBtn, styles.waBtn]}
+              >
+                <Ionicons
+                  name="logo-whatsapp"
+                  size={14}
+                  color={MCONNECT_COLORS.whatsapp}
+                />
+                <Text style={styles.waBtnText}>WhatsApp</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {canManage ? (
+          <View style={styles.manageRow}>
+            <Pressable
+              onPress={() => onEdit(shop)}
+              style={[styles.manageBtn, styles.editBtn]}
+            >
+              <Ionicons name="create-outline" size={14} color="#334155" />
+              <Text style={styles.editText}>Edit Business</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleConfirmArchive}
+              style={[styles.manageBtn, styles.deleteBtn]}
+            >
+              <Ionicons
+                name="archive-outline"
+                size={14}
+                color={MCONNECT_COLORS.danger}
+              />
+              <Text style={styles.deleteText}>Archive</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: MCONNECT_COLORS.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.border,
+    overflow: "hidden",
+    marginBottom: 14,
+  },
+  header: {
+    backgroundColor: "#FFFBEB",
+    borderBottomWidth: 1,
+    borderBottomColor: "#F1F5F9",
+    padding: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  storeIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: MCONNECT_COLORS.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titleCol: {
+    flex: 1,
+  },
+  shopName: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: MCONNECT_COLORS.text,
+  },
+  shopMeta: {
+    fontSize: 11.5,
+    color: MCONNECT_COLORS.textMuted,
+    marginTop: 1,
+  },
+  kshetraPill: {
+    backgroundColor: MCONNECT_COLORS.navy,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  kshetraText: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: MCONNECT_COLORS.gold,
+  },
+  body: {
+    padding: 14,
+    gap: 10,
+  },
+  descriptionText: {
+    fontSize: 12.5,
+    color: MCONNECT_COLORS.textSecondary,
+    lineHeight: 18,
+  },
+  addressRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  addressLeft: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  infoText: {
+    fontSize: 12,
+    color: MCONNECT_COLORS.textSecondary,
+    flex: 1,
+    lineHeight: 17,
+  },
+  mapLinkBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  mapLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1D4ED8",
+  },
+  websiteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  websiteText: {
+    fontSize: 12,
+    color: "#1D4ED8",
+    fontWeight: "600",
+    flex: 1,
+  },
+  tagsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  tagChip: {
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.border,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  tagText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: "#334155",
+  },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  halfBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  callBtn: {
+    backgroundColor: "#F1F5F9",
+  },
+  callBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#1E293B",
+  },
+  waBtn: {
+    backgroundColor: MCONNECT_COLORS.whatsappBg,
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.whatsappBorder,
+  },
+  waBtnText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: MCONNECT_COLORS.whatsapp,
+  },
+  manageRow: {
+    flexDirection: "row",
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: "#F1F5F9",
+    paddingTop: 10,
+  },
+  manageBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  editBtn: {
+    backgroundColor: MCONNECT_COLORS.white,
+    borderColor: MCONNECT_COLORS.border,
+  },
+  editText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#334155",
+  },
+  deleteBtn: {
+    backgroundColor: MCONNECT_COLORS.dangerBg,
+    borderColor: MCONNECT_COLORS.dangerBorder,
+  },
+  deleteText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: MCONNECT_COLORS.danger,
+  },
+});
+
+export default memo(ShopCard);
