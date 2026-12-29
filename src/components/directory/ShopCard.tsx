@@ -16,12 +16,20 @@ interface ShopCardProps {
   canManage: boolean;
   onEdit: (shop: Shop) => void;
   onArchive: (shopId: string) => void;
+  onOpenDetail?: (shop: Shop) => void;
 }
 
-function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
+function ShopCard({
+  shop,
+  canManage,
+  onEdit,
+  onArchive,
+  onOpenDetail,
+}: ShopCardProps) {
   const products = Array.isArray(shop.products) ? shop.products : [];
   const callNumber = shop.mobile;
   const waNumber = shop.whatsappNumber || shop.mobile;
+  const offer = shop.communityOffer?.enabled ? shop.communityOffer : null;
 
   const handleConfirmArchive = () => {
     Alert.alert(
@@ -40,45 +48,85 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
 
   return (
     <View style={styles.card}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <RemoteImageAvatar
-            uri={shop.logoUrl}
-            containerStyle={styles.storeIconBox}
-            fallback={
+      {/* Tappable Header + Description -> opens Shop Detail Sheet */}
+      <Pressable
+        onPress={() => onOpenDetail?.(shop)}
+        style={({ pressed }) => pressed && { opacity: 0.9 }}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <RemoteImageAvatar
+              uri={shop.logoUrl}
+              containerStyle={styles.storeIconBox}
+              fallback={
+                <Ionicons
+                  name="storefront"
+                  size={18}
+                  color={MCONNECT_COLORS.gold}
+                />
+              }
+            />
+            <View style={styles.titleCol}>
+              <Text numberOfLines={1} style={styles.shopName}>
+                {shop.name}
+              </Text>
+              <Text numberOfLines={1} style={styles.shopMeta}>
+                {[shop.category, shop.ownerName].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+          </View>
+          {shop.kshetra ? (
+            <View style={styles.kshetraPill}>
+              <Text style={styles.kshetraText}>
+                {shop.kshetra.toUpperCase()}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.summaryArea}>
+          {offer ? (
+            <View style={styles.offerPill}>
               <Ionicons
-                name="storefront"
-                size={18}
-                color={MCONNECT_COLORS.gold}
+                name="pricetag"
+                size={12}
+                color={MCONNECT_COLORS.goldDark}
               />
-            }
-          />
-          <View style={styles.titleCol}>
-            <Text numberOfLines={1} style={styles.shopName}>
-              {shop.name}
+              <Text numberOfLines={1} style={styles.offerPillText}>
+                {offer.title || "Samaj Offer"}
+                {offer.discountPercent ? ` · ${offer.discountPercent}% OFF` : ""}
+              </Text>
+            </View>
+          ) : null}
+
+          {shop.description ? (
+            <Text numberOfLines={2} style={styles.descriptionText}>
+              {shop.description}
             </Text>
-            <Text numberOfLines={1} style={styles.shopMeta}>
-              {[shop.category, shop.ownerName].filter(Boolean).join(" · ")}
-            </Text>
+          ) : null}
+
+          {products.length > 0 ? (
+            <View style={styles.tagsRow}>
+              {products.slice(0, 4).map((item) => (
+                <View key={item} style={styles.tagChip}>
+                  <Text style={styles.tagText}>{item}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={styles.tapHintRow}>
+            <Text style={styles.tapHintText}>Tap for shop details &amp; order</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={13}
+              color={MCONNECT_COLORS.goldDark}
+            />
           </View>
         </View>
-        {shop.kshetra ? (
-          <View style={styles.kshetraPill}>
-            <Text style={styles.kshetraText}>
-              {shop.kshetra.toUpperCase()}
-            </Text>
-          </View>
-        ) : null}
-      </View>
+      </Pressable>
 
       <View style={styles.body}>
-        {shop.description ? (
-          <Text numberOfLines={2} style={styles.descriptionText}>
-            {shop.description}
-          </Text>
-        ) : null}
-
         {shop.address || shop.mapUrl ? (
           <View style={styles.addressRow}>
             <View style={styles.addressLeft}>
@@ -119,16 +167,6 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
           </Pressable>
         ) : null}
 
-        {products.length > 0 ? (
-          <View style={styles.tagsRow}>
-            {products.slice(0, 4).map((item) => (
-              <View key={item} style={styles.tagChip}>
-                <Text style={styles.tagText}>{item}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
         {/* Contact Actions (shown when visible) */}
         {callNumber || waNumber ? (
           <View style={styles.actionsRow}>
@@ -157,7 +195,7 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
                   size={14}
                   color={MCONNECT_COLORS.whatsapp}
                 />
-                <Text style={styles.waBtnText}>WhatsApp</Text>
+                <Text style={styles.waBtnText}>WhatsApp Order</Text>
               </Pressable>
             ) : null}
           </View>
@@ -248,8 +286,44 @@ const styles = StyleSheet.create({
     color: MCONNECT_COLORS.gold,
   },
   body: {
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    paddingTop: 2,
     gap: 10,
+  },
+  summaryArea: {
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  offerPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    alignSelf: "flex-start",
+    backgroundColor: "#FFFBEB",
+    borderWidth: 1,
+    borderColor: MCONNECT_COLORS.goldBorder,
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  offerPillText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#78350F",
+  },
+  tapHintRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 3,
+  },
+  tapHintText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: MCONNECT_COLORS.goldDark,
   },
   descriptionText: {
     fontSize: 12.5,

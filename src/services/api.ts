@@ -3,14 +3,17 @@ import { Platform } from "react-native";
 import type {
   AnalyticsRangeParams,
   AuthUser,
+  BusinessHours,
   BusinessNotificationPreferences,
   BusinessPayload,
   BusinessQrAnalytics,
   BusinessQrScansPage,
   BusinessQrStatus,
   CardThemeId,
+  LinkedBusinessSummary,
   Member,
   MemberProfilePayload,
+  PublicCommunityOffer,
   QrScanSource,
   RecordQrScanPayload,
   RecordQrScanResult,
@@ -106,6 +109,20 @@ interface RawBackendMember {
     showBusinessInfo?: boolean;
     showProfilePhoto?: boolean;
   };
+  businesses?: Array<{
+    id?: string;
+    _id?: string;
+    name?: string;
+    designation?: string;
+    category?: string;
+    kshetra?: string;
+    logoUrl?: string;
+    website?: string;
+    mapUrl?: string;
+    isPrimary?: boolean;
+    businessHours?: BusinessHours | null;
+    communityOffer?: PublicCommunityOffer | null;
+  }>;
   approvalStatus?: "pending" | "approved" | "rejected";
   rejectionReason?: string;
   isMobileVerified?: boolean;
@@ -137,6 +154,8 @@ interface RawBackendBusiness {
     showWhatsappNumber?: boolean;
     showAddress?: boolean;
   };
+  businessHours?: BusinessHours | null;
+  communityOffer?: PublicCommunityOffer | null;
   owner?: {
     fullName?: string;
     gotra?: string;
@@ -145,6 +164,24 @@ interface RawBackendBusiness {
   } | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+}
+
+function mapLinkedBusinessSummary(
+  raw: NonNullable<RawBackendMember["businesses"]>[number]
+): LinkedBusinessSummary {
+  return {
+    id: String(raw.id || raw._id || ""),
+    name: raw.name || "",
+    designation: raw.designation || "",
+    category: raw.category || "",
+    kshetra: raw.kshetra || "",
+    logoUrl: raw.logoUrl || "",
+    website: raw.website || "",
+    mapUrl: raw.mapUrl || "",
+    isPrimary: Boolean(raw.isPrimary),
+    businessHours: raw.businessHours ?? null,
+    communityOffer: raw.communityOffer ?? null,
+  };
 }
 
 export function mapBackendMember(
@@ -182,6 +219,11 @@ export function mapBackendMember(
           showProfilePhoto: raw.visibility.showProfilePhoto ?? true,
         }
       : undefined,
+    linkedBusinesses: Array.isArray(raw.businesses)
+      ? raw.businesses
+          .map(mapLinkedBusinessSummary)
+          .filter((biz) => Boolean(biz.id))
+      : [],
     createdAt: raw.createdAt || null,
     updatedAt: raw.updatedAt || null,
   };
@@ -218,6 +260,8 @@ export function mapBackendBusiness(raw: RawBackendBusiness): Shop {
           showAddress: raw.visibility.showAddress ?? true,
         }
       : undefined,
+    businessHours: raw.businessHours ?? null,
+    communityOffer: raw.communityOffer ?? null,
     createdAt: raw.createdAt || null,
     updatedAt: raw.updatedAt || null,
   };

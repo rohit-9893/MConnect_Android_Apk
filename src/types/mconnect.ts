@@ -46,6 +46,50 @@ export interface BusinessVisibility {
   showAddress: boolean;
 }
 
+export interface BusinessDayHours {
+  isClosed: boolean;
+  openTime?: string | null;
+  closeTime?: string | null;
+}
+
+export interface BusinessHours {
+  timezone: string;
+  days: Partial<
+    Record<
+      | "monday"
+      | "tuesday"
+      | "wednesday"
+      | "thursday"
+      | "friday"
+      | "saturday"
+      | "sunday",
+      BusinessDayHours
+    >
+  >;
+}
+
+export interface PublicCommunityOffer {
+  enabled: boolean;
+  title?: string;
+  description?: string;
+  discountPercent?: number;
+  couponCode?: string;
+}
+
+export interface LinkedBusinessSummary {
+  id: string;
+  name: string;
+  designation: string;
+  category: string;
+  kshetra: string;
+  logoUrl: string;
+  website: string;
+  mapUrl: string;
+  isPrimary: boolean;
+  businessHours?: BusinessHours | null;
+  communityOffer?: PublicCommunityOffer | null;
+}
+
 export interface Member {
   id: string;
   name: string;
@@ -70,6 +114,7 @@ export interface Member {
   approvalStatus?: ApprovalStatus;
   rejectionReason?: string;
   visibility?: MemberVisibility;
+  linkedBusinesses?: LinkedBusinessSummary[];
   createdAt?: string | null;
   updatedAt?: string | null;
 }
@@ -202,6 +247,8 @@ export interface Shop {
   approvalStatus?: ApprovalStatus;
   rejectionReason?: string;
   visibility?: BusinessVisibility;
+  businessHours?: BusinessHours | null;
+  communityOffer?: PublicCommunityOffer | null;
   createdAt?: string | null;
   updatedAt?: string | null;
 }

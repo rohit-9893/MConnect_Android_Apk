@@ -1,4 +1,5 @@
 import React from "react";
+import DirectoryDetailModal from "@/components/modals/DirectoryDetailModal";
 import JoinDirectoryModal from "@/components/modals/JoinDirectoryModal";
 import LoginAccountModal from "@/components/modals/LoginAccountModal";
 import RegisterShopModal from "@/components/modals/RegisterShopModal";
@@ -53,6 +54,8 @@ export default function GlobalModals() {
           }}
         />
       ) : null}
+
+      <DirectoryDetailModal />
     </>
   );
 }

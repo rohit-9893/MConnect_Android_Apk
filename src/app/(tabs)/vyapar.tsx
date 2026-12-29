@@ -23,14 +23,24 @@ export default function VyaparScreen() {
   const {
     members,
     shops,
+    isAuthenticated,
     isLoadingDirectory,
     directoryError,
     refreshDirectory,
+    refreshOwnAccount,
     isBusinessOwnedByUser,
     archiveBusiness,
     openProfileModal,
     openBusinessModal,
+    openShopDetail,
   } = useMConnect();
+
+  const handlePullRefresh = useCallback(() => {
+    Promise.all([
+      refreshDirectory(),
+      isAuthenticated ? refreshOwnAccount().catch(() => {}) : Promise.resolve(),
+    ]).catch(() => {});
+  }, [isAuthenticated, refreshDirectory, refreshOwnAccount]);
 
   const {
     searchQuery,
@@ -103,7 +113,7 @@ export default function VyaparScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isLoadingDirectory}
-            onRefresh={refreshDirectory}
+            onRefresh={handlePullRefresh}
             tintColor={MCONNECT_COLORS.navy}
           />
         }
@@ -114,6 +124,7 @@ export default function VyaparScreen() {
               canManage={isBusinessOwnedByUser(item)}
               onEdit={handleEditShop}
               onArchive={handleArchiveShop}
+              onOpenDetail={openShopDetail}
             />
           </View>
         )}

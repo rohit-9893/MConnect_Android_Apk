@@ -15,11 +15,27 @@ export function useDirectoryFilter<T extends FilterableDirectoryItem>(
     const normalizedQuery = query.trim().toLowerCase();
 
     return items.filter((item) => {
-      if (kshetra !== "All Kshetra" && item.kshetra !== kshetra) {
-        return false;
+      const linkedBusinesses = Array.isArray(item.linkedBusinesses)
+        ? item.linkedBusinesses
+        : [];
+
+      if (kshetra !== "All Kshetra") {
+        const matchesItemKshetra = item.kshetra === kshetra;
+        const matchesLinkedKshetra = linkedBusinesses.some(
+          (biz) => biz.kshetra === kshetra
+        );
+        if (!matchesItemKshetra && !matchesLinkedKshetra) {
+          return false;
+        }
       }
-      if (category !== "All Categories" && item.category !== category) {
-        return false;
+      if (category !== "All Categories") {
+        const matchesItemCategory = item.category === category;
+        const matchesLinkedCategory = linkedBusinesses.some(
+          (biz) => biz.category === category
+        );
+        if (!matchesItemCategory && !matchesLinkedCategory) {
+          return false;
+        }
       }
       if (!normalizedQuery) return true;
 
@@ -37,6 +53,12 @@ export function useDirectoryFilter<T extends FilterableDirectoryItem>(
         item.address,
         item.businessAddress,
         ...(Array.isArray(item.products) ? item.products : []),
+        ...linkedBusinesses.flatMap((biz) => [
+          biz.name,
+          biz.designation,
+          biz.category,
+          biz.kshetra,
+        ]),
       ];
 
       return fields.some(
