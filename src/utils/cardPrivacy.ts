@@ -2,14 +2,16 @@ import type {
   Member,
   MemberProfilePayload,
   MemberVisibility,
+  OwnerLocation,
   Shop,
 } from "../types/mconnect";
+import { formatCoarseLocationLabel } from "./location";
 
 export interface BuildMemberProfileInput {
   fullName: string;
   gotra: string;
-  kshetra: string;
-  abmmId?: string | null;
+  kshetra?: string;
+  location?: OwnerLocation | null;
   mobile?: string | null;
   profilePhoto?: string;
   homeAddress?: string;
@@ -40,6 +42,8 @@ export interface AllowlistedShareCardPayload {
   name: string;
   gotra: string;
   kshetra: string;
+  locationLabel: string;
+  memberCode: string;
   abmmId: string;
   email: string;
   mobile: string;
@@ -95,17 +99,24 @@ export function buildMemberProfilePayload(
     );
   }
 
-  return {
+  const payload: MemberProfilePayload = {
     fullName: input.fullName.trim(),
     gotra: input.gotra.trim(),
-    kshetra: input.kshetra,
-    abmmId: input.abmmId?.trim() ? input.abmmId.trim().toUpperCase() : null,
     mobile: mobileDigits.length === 10 ? mobileDigits : null,
     profilePhoto: (input.profilePhoto || "").trim(),
     homeAddress: (input.homeAddress || "").trim(),
     homeMapUrl: (input.homeMapUrl || "").trim(),
     visibility,
   };
+
+  if (input.location) {
+    payload.location = input.location;
+  } else if (input.kshetra) {
+    payload.kshetra = input.kshetra;
+  }
+
+  // Never submit `memberCode` or manual `abmmId` from member create/update forms.
+  return payload;
 }
 
 export function isEligibleRegisteredBusiness(
@@ -257,11 +268,14 @@ export function buildAllowlistedSharePayload(
 ): AllowlistedShareCardPayload {
   const businessDisplay = resolveCardBusinessDisplay(member, linkedBusiness);
   const showPhoto = member.visibility?.showProfilePhoto !== false;
+  const locationLabel = formatCoarseLocationLabel(member.location, member.kshetra);
 
   return {
     name: (member.name || "").trim() || "MConnect Member",
     gotra: (member.gotra || "").trim(),
     kshetra: (member.kshetra || "").trim(),
+    locationLabel,
+    memberCode: (member.memberCode || "").trim(),
     abmmId: (member.abmmId || "").trim(),
     email: (member.email || "").trim(),
     mobile: isMemberMobileVisible(member) ? (member.mobile || "").trim() : "",
@@ -285,6 +299,13 @@ export function formatAllowlistedVcfContent(
   const share = buildAllowlistedSharePayload(member, linkedBusiness);
   const personalPhone = formatIndianMobileDisplay(share.mobile);
   const workPhone = formatIndianMobileDisplay(share.businessPhone);
+  const noteParts = [
+    share.memberCode ? `MConnect ID: ${share.memberCode}` : "",
+    share.abmmId ? `ABMM ID: ${share.abmmId}` : "",
+    share.gotra ? `Gotra: ${share.gotra}` : "",
+    share.locationLabel ? `Location: ${share.locationLabel}` : "",
+  ].filter(Boolean);
+
   const lines = [
     "BEGIN:VCARD",
     "VERSION:3.0",
@@ -298,13 +319,9 @@ export function formatAllowlistedVcfContent(
     share.email ? `EMAIL:${share.email}` : "",
     share.website ? `URL:${share.website}` : "",
     share.businessAddress
-      ? `ADR;TYPE=WORK:;;${share.businessAddress};Indore;MP;;India`
+      ? `ADR;TYPE=WORK:;;${share.businessAddress};;;India`
       : "",
-    share.abmmId || share.gotra || share.kshetra
-      ? `NOTE:ABMM ID: ${share.abmmId || "-"} | Gotra: ${
-          share.gotra || "-"
-        } | Kshetra: ${share.kshetra || "-"}`
-      : "",
+    noteParts.length > 0 ? `NOTE:${noteParts.join(" | ")}` : "",
     "END:VCARD",
   ].filter(Boolean);
 
@@ -323,9 +340,10 @@ export function formatAllowlistedShareMessage(
   return [
     "*MConnect Smart Digital Card*",
     `Name: ${share.name}`,
+    share.memberCode ? `MConnect ID: ${share.memberCode}` : "",
     share.gotra ? `Gotra: ${share.gotra}` : "",
-    share.kshetra ? `Kshetra: ${share.kshetra}` : "",
-    share.abmmId ? `ABMM ID: ${share.abmmId}` : "",
+    share.locationLabel ? `Location: ${share.locationLabel}` : "",
+    share.abmmId ? `ABMM ID (Legacy): ${share.abmmId}` : "",
     share.businessName ? `Business: ${share.businessName}` : "",
     share.designation ? `Role: ${share.designation}` : "",
     visiblePhone ? `Contact: ${visiblePhone}` : "",

@@ -18,6 +18,12 @@ interface HeroSearchCardProps {
   onQueryChange: (q: string) => void;
   selectedKshetra: string;
   onKshetraChange: (k: string) => void;
+  selectedCity?: string;
+  onCityChange?: (c: string) => void;
+  selectedState?: string;
+  onStateChange?: (s: string) => void;
+  selectedArea?: string;
+  onAreaChange?: (a: string) => void;
   activeSubView?: DirectorySubView;
   onSubViewChange?: (view: DirectorySubView) => void;
   memberCount: number;
@@ -32,6 +38,12 @@ export default function HeroSearchCard({
   onQueryChange,
   selectedKshetra,
   onKshetraChange,
+  selectedCity = "",
+  onCityChange,
+  selectedState = "",
+  onStateChange,
+  selectedArea = "",
+  onAreaChange,
   activeSubView = "all",
   onSubViewChange,
   memberCount,
@@ -41,6 +53,15 @@ export default function HeroSearchCard({
   showSubViewTabs = true,
 }: HeroSearchCardProps) {
   const [kshetraModalOpen, setKshetraModalOpen] = useState(false);
+
+  const locationFilterLabel = (() => {
+    const parts = [selectedArea.trim(), selectedCity.trim(), selectedState.trim()].filter(Boolean);
+    if (parts.length > 0) return parts.join(", ");
+    if (selectedKshetra && selectedKshetra !== "All Kshetra") {
+      return `Kshetra: ${selectedKshetra}`;
+    }
+    return "All Locations";
+  })();
 
   const subTabs: { id: DirectorySubView; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { id: "all", label: `All (${memberCount + shopCount})`, icon: "grid-outline" },
@@ -90,7 +111,7 @@ export default function HeroSearchCard({
           <TextInput
             value={query}
             onChangeText={onQueryChange}
-            placeholder="Naam, Gotra, Mobile ya Business search karein..."
+            placeholder="Naam, Member ID (MC-...), Gotra ya Business..."
             placeholderTextColor="#94A3B8"
             style={styles.searchInput}
             returnKeyType="search"
@@ -112,7 +133,9 @@ export default function HeroSearchCard({
         >
           <View style={styles.kshetraLeft}>
             <Ionicons name="location-outline" size={15} color="#64748B" />
-            <Text style={styles.kshetraValue}>{selectedKshetra}</Text>
+            <Text numberOfLines={1} style={styles.kshetraValue}>
+              {locationFilterLabel}
+            </Text>
           </View>
           <Ionicons name="chevron-down" size={16} color="#64748B" />
         </Pressable>
@@ -154,10 +177,10 @@ export default function HeroSearchCard({
       ) : null}
 
       <Text style={styles.metaCaption}>
-        Indore: 9 Kshetras · Verified Sadasya
+        City, Area &amp; Legacy Kshetra Filtering · Verified Sadasya
       </Text>
 
-      {/* Kshetra Picker Modal */}
+      {/* Location + Legacy Kshetra Filter Modal */}
       <Modal
         visible={kshetraModalOpen}
         transparent
@@ -168,14 +191,103 @@ export default function HeroSearchCard({
           style={styles.modalOverlay}
           onPress={() => setKshetraModalOpen(false)}
         >
-          <View style={styles.modalSheet}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Indore Kshetra</Text>
+              <Text style={styles.modalTitle}>Filter by Location</Text>
               <Pressable onPress={() => setKshetraModalOpen(false)}>
                 <Ionicons name="close" size={22} color={MCONNECT_COLORS.text} />
               </Pressable>
             </View>
-            <ScrollView style={styles.modalList}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              style={styles.modalList}
+            >
+              {onCityChange && onStateChange && onAreaChange ? (
+                <View style={{ padding: 14, gap: 10 }}>
+                  <View>
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#334155", marginBottom: 4 }}>
+                      City
+                    </Text>
+                    <TextInput
+                      value={selectedCity}
+                      onChangeText={onCityChange}
+                      placeholder="e.g. Indore"
+                      placeholderTextColor="#94A3B8"
+                      style={{
+                        borderWidth: 1,
+                        borderColor: MCONNECT_COLORS.border,
+                        borderRadius: 10,
+                        paddingHorizontal: 11,
+                        paddingVertical: 8,
+                        fontSize: 13.5,
+                        color: MCONNECT_COLORS.text,
+                      }}
+                    />
+                  </View>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#334155", marginBottom: 4 }}>
+                        State
+                      </Text>
+                      <TextInput
+                        value={selectedState}
+                        onChangeText={onStateChange}
+                        placeholder="e.g. MP"
+                        placeholderTextColor="#94A3B8"
+                        style={{
+                          borderWidth: 1,
+                          borderColor: MCONNECT_COLORS.border,
+                          borderRadius: 10,
+                          paddingHorizontal: 11,
+                          paddingVertical: 8,
+                          fontSize: 13.5,
+                          color: MCONNECT_COLORS.text,
+                        }}
+                      />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#334155", marginBottom: 4 }}>
+                        Area
+                      </Text>
+                      <TextInput
+                        value={selectedArea}
+                        onChangeText={onAreaChange}
+                        placeholder="e.g. Annapurna"
+                        placeholderTextColor="#94A3B8"
+                        style={{
+                          borderWidth: 1,
+                          borderColor: MCONNECT_COLORS.border,
+                          borderRadius: 10,
+                          paddingHorizontal: 11,
+                          paddingVertical: 8,
+                          fontSize: 13.5,
+                          color: MCONNECT_COLORS.text,
+                        }}
+                      />
+                    </View>
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      onCityChange("");
+                      onStateChange("");
+                      onAreaChange("");
+                      onKshetraChange("All Kshetra");
+                    }}
+                    style={{
+                      alignSelf: "flex-start",
+                      paddingVertical: 4,
+                      paddingHorizontal: 2,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#B91C1C" }}>
+                      Clear all location filters
+                    </Text>
+                  </Pressable>
+                  <Text style={{ fontSize: 10.5, fontWeight: "800", color: "#64748B", marginTop: 4, letterSpacing: 0.5 }}>
+                    LEGACY INDORE KSHETRA
+                  </Text>
+                </View>
+              ) : null}
               {INDORE_KSHETRAS.map((k) => {
                 const selected = selectedKshetra === k;
                 return (
@@ -209,7 +321,7 @@ export default function HeroSearchCard({
                 );
               })}
             </ScrollView>
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
     </View>

@@ -40,6 +40,12 @@
           "cameraPermission": "Allow MConnect to scan QR codes and capture profile or shop photos."
         }
       ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow MConnect to detect your current city and area for registration."
+        }
+      ],
       "expo-sharing",
       "./plugins/withAndroidCxxShortPaths"
     ],

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CARD_THEMES, MCONNECT_COLORS } from "@/constants/mconnect";
 import type { CardThemeId, Member, Shop } from "@/types/mconnect";
 import { resolveCardBusinessDisplay } from "@/utils/cardPrivacy";
+import { formatCoarseLocationLabel } from "@/utils/location";
 import { openMapsLocation, openWebsiteUrl } from "@/utils/linking";
 
 interface DigitalCardBackProps {
@@ -49,7 +50,13 @@ function DigitalCardBack({
             {member.name}
           </Text>
         </View>
-        {member.abmmId ? (
+        {member.memberCode ? (
+          <View style={styles.idPill}>
+            <Text style={[styles.idText, { color: theme.accentColor }]}>
+              {member.memberCode}
+            </Text>
+          </View>
+        ) : member.abmmId ? (
           <View style={styles.idPill}>
             <Text style={[styles.idText, { color: theme.accentColor }]}>
               {member.abmmId}
@@ -121,7 +128,7 @@ function DigitalCardBack({
         </View>
       )}
 
-      {/* Samaj Kshetra (Strictly omits private homeAddress & homeMapUrl) */}
+      {/* Coarse Location (Strictly omits private postalCode, coordinates, homeAddress & homeMapUrl) */}
       <View style={styles.locationBox}>
         <View style={styles.locationHeader}>
           <View style={styles.locLabelRow}>
@@ -131,13 +138,21 @@ function DigitalCardBack({
               color={theme.accentColor}
             />
             <Text style={[styles.locLabel, { color: theme.accentColor }]}>
-              Samaj Kshetra
+              Community Location
             </Text>
           </View>
         </View>
         <Text style={styles.locAddress}>
-          {`${member.kshetra || "Indore"}, Indore · Home location private`}
+          {`${
+            formatCoarseLocationLabel(member.location, member.kshetra) ||
+            "Location unavailable"
+          } · Home details private`}
         </Text>
+        {member.memberCode && member.abmmId ? (
+          <Text style={[styles.locAddress, { fontSize: 10.5, opacity: 0.78 }]}>
+            Legacy ABMM ID: {member.abmmId}
+          </Text>
+        ) : null}
       </View>
 
       {/* Website */}

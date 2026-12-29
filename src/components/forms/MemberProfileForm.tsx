@@ -3,7 +3,6 @@ import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -11,12 +10,12 @@ import {
   View,
 } from "react-native";
 import PhotoCaptureField from "@/components/common/PhotoCaptureField";
-import { INDORE_KSHETRAS, MCONNECT_COLORS } from "@/constants/mconnect";
+import LocationPickerModal from "@/components/location/LocationPickerModal";
+import { MCONNECT_COLORS } from "@/constants/mconnect";
 import { useMConnect } from "@/context/MConnectContext";
-import type { Member } from "@/types/mconnect";
+import type { Member, OwnerLocation } from "@/types/mconnect";
 import { buildMemberProfilePayload } from "@/utils/cardPrivacy";
-
-const KSHETRA_OPTIONS = INDORE_KSHETRAS.filter((k) => k !== "All Kshetra");
+import { formatCoarseLocationLabel } from "@/utils/location";
 
 interface MemberProfileFormProps {
   targetMember: Member | null;
@@ -30,8 +29,7 @@ function createInitialState(member: Member | null, fallbackMobile = "") {
     fullName: member?.name || "",
     gotra: member?.gotra || "",
     mobile: (member?.mobile || fallbackMobile).replace(/^\+91/, ""),
-    kshetra: member?.kshetra || KSHETRA_OPTIONS[0],
-    abmmId: member?.abmmId || "",
+    kshetra: member?.kshetra || "",
     profilePhoto: member?.profilePhoto || "",
     homeAddress: member?.homeAddress || "",
     homeMapUrl: member?.homeMapUrl || "",
@@ -51,12 +49,18 @@ export default function MemberProfileForm({
   const [form, setForm] = useState(() =>
     createInitialState(targetMember, authUser?.mobile || "")
   );
+  const [locationValue, setLocationValue] = useState<OwnerLocation | null>(
+    targetMember?.ownerLocation || null
+  );
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [capturedPhotoUri, setCapturedPhotoUri] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     setForm(createInitialState(targetMember, authUser?.mobile || ""));
+    setLocationValue(targetMember?.ownerLocation || null);
+    setLocationModalOpen(false);
     setCapturedPhotoUri("");
     setError("");
   }, [targetMember, authUser?.mobile]);
@@ -69,7 +73,9 @@ export default function MemberProfileForm({
   };
 
   const generateHomeMapUrl = (addressText: string) => {
-    const query = (addressText || `${form.kshetra}, Indore, MP`).trim();
+    const locHint =
+      formatCoarseLocationLabel(locationValue, form.kshetra) || "India";
+    const query = (addressText || locHint).trim();
     updateField(
       "homeMapUrl",
       `https://maps.google.com/?q=${encodeURIComponent(query)}`
@@ -90,11 +96,18 @@ export default function MemberProfileForm({
       return;
     }
 
+    // New registrations require a confirmed structured location;
+    // existing legacy profiles with Kshetra can be edited without forced migration.
+    if (!locationValue && !(isEditing && form.kshetra)) {
+      setError("Kripya apna location detect ya manually confirm karein.");
+      return;
+    }
+
     const payload = buildMemberProfilePayload({
       fullName: form.fullName,
       gotra: form.gotra,
-      kshetra: form.kshetra,
-      abmmId: form.abmmId,
+      kshetra: !locationValue && isEditing && form.kshetra ? form.kshetra : undefined,
+      location: locationValue,
       mobile: form.mobile,
       profilePhoto: form.profilePhoto,
       homeAddress: form.homeAddress,
@@ -206,13 +219,44 @@ export default function MemberProfileForm({
         onChangeText={(v) => updateField("mobile", v)}
       />
 
-      <Field
-        label="ABMM ID (Optional)"
-        placeholder="e.g. ABMM-MP-2026-1001"
-        autoCapitalize="characters"
-        value={form.abmmId}
-        onChangeText={(v) => updateField("abmmId", v)}
-      />
+      {isEditing ? (
+        <View style={styles.fieldWrap}>
+          <Text style={styles.label}>MConnect Member ID (Auto-Generated)</Text>
+          <View style={styles.readOnlyRow}>
+            <Ionicons
+              name="id-card-outline"
+              size={15}
+              color={MCONNECT_COLORS.navy}
+            />
+            <Text style={styles.readOnlyText}>
+              {targetMember?.memberCode || "Not assigned yet"}
+            </Text>
+          </View>
+          {targetMember?.abmmId ? (
+            <Text style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>
+              Legacy Official ABMM ID: {targetMember.abmmId}
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            backgroundColor: "#EFF6FF",
+            borderWidth: 1,
+            borderColor: "#BFDBFE",
+            borderRadius: 11,
+            padding: 10,
+          }}
+        >
+          <Ionicons name="sparkles-outline" size={16} color="#1D4ED8" />
+          <Text style={{ flex: 1, fontSize: 11.5, color: "#1E3A8A", lineHeight: 16 }}>
+            Aapka unique MConnect Member ID (MC-YYYY-XXXXXX) profile banne ke baad automatically generate hoga.
+          </Text>
+        </View>
+      )}
 
       <PhotoCaptureField
         label="Profile Photo URL (Optional)"
@@ -225,36 +269,59 @@ export default function MemberProfileForm({
       />
 
       <View style={styles.chipSection}>
-        <Text style={styles.label}>Indore Kshetra *</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chipRow}
+        <Text style={styles.label}>
+          {isEditing && !locationValue && form.kshetra
+            ? "Location (Optional upgrade from legacy Kshetra)"
+            : "Your Location *"}
+        </Text>
+        <Pressable
+          onPress={() => setLocationModalOpen(true)}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            borderWidth: 1,
+            borderColor: locationValue
+              ? MCONNECT_COLORS.gold
+              : MCONNECT_COLORS.border,
+            backgroundColor: locationValue ? "#FEFCE8" : "#F8FAFC",
+            borderRadius: 12,
+            padding: 12,
+          }}
         >
-          {KSHETRA_OPTIONS.map((k) => {
-            const active = form.kshetra === k;
-            return (
-              <Pressable
-                key={k}
-                onPress={() => updateField("kshetra", k)}
-                style={[
-                  styles.chip,
-                  active ? styles.chipActive : styles.chipIdle,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    active ? styles.chipTextActive : styles.chipTextIdle,
-                  ]}
-                >
-                  {k}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+          <Ionicons
+            name={locationValue ? "location" : "locate-outline"}
+            size={18}
+            color={locationValue ? MCONNECT_COLORS.goldDark : MCONNECT_COLORS.navy}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: "700", color: MCONNECT_COLORS.navy }}>
+              {locationValue
+                ? formatCoarseLocationLabel(locationValue)
+                : isEditing && form.kshetra
+                ? `Legacy Kshetra: ${form.kshetra}`
+                : "Select or detect your location"}
+            </Text>
+            <Text style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>
+              {locationValue
+                ? `${locationValue.source === "gps" ? "GPS detected" : "Manual"} · Tap to change (pin stays private)`
+                : "Tap karein — GPS auto-detect ya manual entry"}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#64748B" />
+        </Pressable>
       </View>
+
+      <LocationPickerModal
+        visible={locationModalOpen}
+        title="Confirm Your Location"
+        initialLocation={locationValue}
+        onClose={() => setLocationModalOpen(false)}
+        onConfirm={(loc) => {
+          setLocationValue(loc);
+          if (error) setError("");
+        }}
+      />
 
       <Field
         label="Home Address (Optional & Private — Share/Public mein nahi dikhega)"

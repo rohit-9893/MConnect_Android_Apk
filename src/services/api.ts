@@ -10,9 +10,11 @@ import type {
   BusinessQrScansPage,
   BusinessQrStatus,
   CardThemeId,
+  CoarseLocation,
   CommunityOffer,
   Member,
   MemberProfilePayload,
+  OwnerLocation,
   PublicCommunityOffer,
   PublicLinkedBusinessSummary,
   QrScanSource,
@@ -95,7 +97,8 @@ interface RawPublicLinkedBusiness {
   name?: string;
   designation?: string;
   category?: string;
-  kshetra?: string;
+  kshetra?: string | null;
+  location?: CoarseLocation | null;
   logoUrl?: string;
   website?: string;
   mapUrl?: string;
@@ -104,15 +107,28 @@ interface RawPublicLinkedBusiness {
   communityOffer?: RawCommunityOffer | null;
 }
 
+interface RawLocation {
+  country?: string;
+  state?: string;
+  city?: string;
+  area?: string;
+  postalCode?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  source?: "gps" | "manual";
+}
+
 interface RawBackendMember {
   id?: string;
   _id?: string;
+  memberCode?: string | null;
   fullName?: string;
   name?: string;
   gotra?: string;
   mobile?: string | null;
   email?: string | null;
-  kshetra?: string;
+  kshetra?: string | null;
+  location?: RawLocation | null;
   abmmId?: string | null;
   homeAddress?: string;
   homeMapUrl?: string;
@@ -147,7 +163,8 @@ interface RawBackendBusiness {
   name?: string;
   designation?: string;
   category?: string;
-  kshetra?: string;
+  kshetra?: string | null;
+  location?: RawLocation | null;
   description?: string;
   address?: string;
   mapUrl?: string;
@@ -170,7 +187,8 @@ interface RawBackendBusiness {
   owner?: {
     fullName?: string;
     gotra?: string;
-    kshetra?: string;
+    kshetra?: string | null;
+    location?: RawLocation | null;
     profilePhoto?: string;
   } | null;
   createdAt?: string | null;
@@ -213,6 +231,39 @@ function mapOwnerCommunityOffer(
   };
 }
 
+function mapCoarseLocation(raw?: RawLocation | null): CoarseLocation | null {
+  if (!raw || typeof raw !== "object") return null;
+  const country = typeof raw.country === "string" ? raw.country.trim() : "";
+  const state = typeof raw.state === "string" ? raw.state.trim() : "";
+  const city = typeof raw.city === "string" ? raw.city.trim() : "";
+  const area = typeof raw.area === "string" ? raw.area.trim() : "";
+  if (!country && !state && !city && !area) return null;
+  return { country, state, city, area };
+}
+
+function mapOwnerLocation(raw?: RawLocation | null): OwnerLocation | null {
+  if (!raw || typeof raw !== "object") return null;
+  const coarse = mapCoarseLocation(raw);
+  const hasPrivate =
+    (raw.postalCode !== undefined && raw.postalCode !== null && raw.postalCode !== "") ||
+    typeof raw.latitude === "number" ||
+    typeof raw.longitude === "number";
+  if (!coarse && !hasPrivate) return null;
+  return {
+    country: coarse?.country || "",
+    state: coarse?.state || "",
+    city: coarse?.city || "",
+    area: coarse?.area || "",
+    postalCode:
+      typeof raw.postalCode === "string" && raw.postalCode.trim()
+        ? raw.postalCode.trim().toUpperCase()
+        : null,
+    latitude: typeof raw.latitude === "number" ? raw.latitude : null,
+    longitude: typeof raw.longitude === "number" ? raw.longitude : null,
+    source: raw.source === "gps" ? "gps" : "manual",
+  };
+}
+
 function mapPublicLinkedBusiness(
   raw: RawPublicLinkedBusiness
 ): PublicLinkedBusinessSummary {
@@ -223,6 +274,7 @@ function mapPublicLinkedBusiness(
     designation: raw.designation || "",
     category: raw.category || "",
     kshetra: raw.kshetra || "",
+    location: mapCoarseLocation(raw.location),
     logoUrl: raw.logoUrl || "",
     website: raw.website || "",
     ...(raw.mapUrl !== undefined ? { mapUrl: raw.mapUrl } : {}),
@@ -234,15 +286,19 @@ function mapPublicLinkedBusiness(
 
 export function mapBackendMember(
   raw: RawBackendMember,
-  fallbackEmail = ""
+  fallbackEmail = "",
+  { isOwner = false }: { isOwner?: boolean } = {}
 ): Member {
   return {
     id: String(raw.id || raw._id || ""),
+    memberCode: raw.memberCode || null,
     name: raw.fullName || raw.name || "Community Member",
     gotra: raw.gotra || "",
     mobile: raw.mobile || "",
     email: raw.email || fallbackEmail || "",
     kshetra: raw.kshetra || "",
+    location: mapCoarseLocation(raw.location),
+    ...(isOwner ? { ownerLocation: mapOwnerLocation(raw.location) } : {}),
     abmmId: raw.abmmId || "",
     homeAddress: raw.homeAddress || "",
     homeMapUrl: raw.homeMapUrl || "",
@@ -284,6 +340,8 @@ export function mapBackendBusiness(raw: RawBackendBusiness): Shop {
     designation: raw.designation || "",
     category: raw.category || "",
     kshetra: raw.kshetra || "",
+    location: mapCoarseLocation(raw.location),
+    ...(isOwnerShape ? { ownerLocation: mapOwnerLocation(raw.location) } : {}),
     description: raw.description || "",
     address: raw.address || "",
     mapUrl: raw.mapUrl || "",
@@ -295,6 +353,7 @@ export function mapBackendBusiness(raw: RawBackendBusiness): Shop {
     ownerName: raw.owner?.fullName || "",
     ownerGotra: raw.owner?.gotra || "",
     ownerKshetra: raw.owner?.kshetra || "",
+    ownerLocationCoarse: mapCoarseLocation(raw.owner?.location),
     ownerProfilePhoto: raw.owner?.profilePhoto || "",
     isPrimary: Boolean(raw.isPrimary),
     isActive: raw.isActive ?? true,
@@ -444,6 +503,9 @@ export const membersApi = {
   listPublic: async (params?: {
     search?: string;
     kshetra?: string;
+    city?: string;
+    state?: string;
+    area?: string;
     businessCategory?: string;
     page?: number;
     limit?: number;
@@ -453,6 +515,9 @@ export const membersApi = {
     if (params?.kshetra && params.kshetra !== "All Kshetra") {
       query.set("kshetra", params.kshetra);
     }
+    if (params?.city?.trim()) query.set("city", params.city.trim());
+    if (params?.state?.trim()) query.set("state", params.state.trim());
+    if (params?.area?.trim()) query.set("area", params.area.trim());
     if (params?.businessCategory && params.businessCategory !== "All Categories") {
       query.set("businessCategory", params.businessCategory);
     }
@@ -479,7 +544,7 @@ export const membersApi = {
     const data = await rawRequest<{ profile: RawBackendMember }>("/members/me", {
       token,
     });
-    return mapBackendMember(data.profile, userEmail);
+    return mapBackendMember(data.profile, userEmail, { isOwner: true });
   },
 
   createProfile: async (
@@ -492,7 +557,7 @@ export const membersApi = {
       token,
       body,
     });
-    return mapBackendMember(data.profile, userEmail);
+    return mapBackendMember(data.profile, userEmail, { isOwner: true });
   },
 
   updateProfile: async (
@@ -505,7 +570,7 @@ export const membersApi = {
       token,
       body,
     });
-    return mapBackendMember(data.profile, userEmail);
+    return mapBackendMember(data.profile, userEmail, { isOwner: true });
   },
 
   resubmitProfile: async (token: string, userEmail = "") => {
@@ -513,7 +578,7 @@ export const membersApi = {
       "/members/profile/resubmit",
       { method: "POST", token }
     );
-    return mapBackendMember(data.profile, userEmail);
+    return mapBackendMember(data.profile, userEmail, { isOwner: true });
   },
 };
 
@@ -522,6 +587,9 @@ export const businessesApi = {
     search?: string;
     category?: string;
     kshetra?: string;
+    city?: string;
+    state?: string;
+    area?: string;
     page?: number;
     limit?: number;
   }) => {
@@ -533,6 +601,9 @@ export const businessesApi = {
     if (params?.kshetra && params.kshetra !== "All Kshetra") {
       query.set("kshetra", params.kshetra);
     }
+    if (params?.city?.trim()) query.set("city", params.city.trim());
+    if (params?.state?.trim()) query.set("state", params.state.trim());
+    if (params?.area?.trim()) query.set("area", params.area.trim());
     query.set("page", String(params?.page ?? 1));
     query.set("limit", String(params?.limit ?? 50));
 

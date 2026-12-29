@@ -99,12 +99,35 @@ export interface PublicCommunityOffer {
  * Strictly matches backend `PublicLinkedBusinessSummary` inside `GET /members`
  * and `GET /members/:id`. Never fabricates ownership, visibility, or approval fields.
  */
+export type LocationSource = "gps" | "manual";
+
+/**
+ * Public-safe coarse location. NEVER includes `postalCode`, `latitude`, `longitude`, or `source`.
+ */
+export interface CoarseLocation {
+  country: string;
+  state: string;
+  city: string;
+  area: string;
+}
+
+/**
+ * Owner-scoped full structured location (used ONLY on owner create/update/getMe/listMine endpoints).
+ */
+export interface OwnerLocation extends CoarseLocation {
+  postalCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  source: LocationSource;
+}
+
 export interface PublicLinkedBusinessSummary {
   id: string;
   name: string;
   designation: string;
   category: string;
-  kshetra: string;
+  kshetra?: string | null;
+  location?: CoarseLocation | null;
   logoUrl: string;
   website: string;
   mapUrl?: string;
@@ -115,11 +138,19 @@ export interface PublicLinkedBusinessSummary {
 
 export interface Member {
   id: string;
+  /** Backend-generated immutable MConnect Member ID (`MC-YYYY-XXXXXX`). */
+  memberCode?: string | null;
   name: string;
   gotra: string;
   mobile: string;
   email: string;
+  /** Legacy optional Indore Kshetra kept for backward compatibility. */
   kshetra: string;
+  /** Public-safe coarse location ONLY (never coordinates or postalCode). */
+  location?: CoarseLocation | null;
+  /** Owner-scoped full location including private postalCode/coordinates (never public). */
+  ownerLocation?: OwnerLocation | null;
+  /** Legacy optional official ABMM ID preserved read-only. */
   abmmId: string;
   homeAddress: string;
   homeMapUrl: string;
@@ -254,6 +285,10 @@ export interface Shop {
   designation: string;
   category: string;
   kshetra: string;
+  /** Public-safe coarse location ONLY. */
+  location?: CoarseLocation | null;
+  /** Owner-scoped full location including private postalCode/coordinates. */
+  ownerLocation?: OwnerLocation | null;
   description: string;
   address: string;
   mapUrl: string;
@@ -265,6 +300,7 @@ export interface Shop {
   ownerName: string;
   ownerGotra?: string;
   ownerKshetra?: string;
+  ownerLocationCoarse?: CoarseLocation | null;
   ownerProfilePhoto?: string;
   isPrimary?: boolean;
   isActive?: boolean;
@@ -283,8 +319,8 @@ export interface Shop {
 export interface MemberProfilePayload {
   fullName: string;
   gotra: string;
-  kshetra: string;
-  abmmId?: string | null;
+  kshetra?: string;
+  location?: OwnerLocation;
   mobile?: string | null;
   homeAddress?: string;
   homeMapUrl?: string;
@@ -306,7 +342,8 @@ export interface BusinessPayload {
   name: string;
   designation?: string;
   category: string;
-  kshetra: string;
+  kshetra?: string;
+  location?: OwnerLocation;
   description?: string;
   address?: string;
   mapUrl?: string;

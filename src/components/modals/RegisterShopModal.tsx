@@ -19,9 +19,9 @@ import BusinessHoursEditor from "@/components/business/BusinessHoursEditor";
 import CommunityOfferEditor, {
   type CommunityOfferDraftState,
 } from "@/components/business/CommunityOfferEditor";
+import LocationPickerModal from "@/components/location/LocationPickerModal";
 import {
   BUSINESS_CATEGORIES,
-  INDORE_KSHETRAS,
   MCONNECT_COLORS,
 } from "@/constants/mconnect";
 import { useMConnect } from "@/context/MConnectContext";
@@ -29,7 +29,7 @@ import type {
   BusinessHours,
   BusinessPayload,
   BusinessQrStatus,
-  Member,
+  OwnerLocation,
   Shop,
 } from "@/types/mconnect";
 import {
@@ -38,9 +38,9 @@ import {
   validateBusinessHours,
   validateCommunityOffer,
 } from "@/utils/businessPhase3";
+import { formatCoarseLocationLabel } from "@/utils/location";
 import { shareQrSvgAsPng } from "@/utils/qrShare";
 
-const KSHETRA_OPTIONS = INDORE_KSHETRAS.filter((k) => k !== "All Kshetra");
 const CATEGORY_OPTIONS = BUSINESS_CATEGORIES.filter(
   (c) => c !== "All Categories"
 );
@@ -51,12 +51,13 @@ interface RegisterShopModalProps {
   editingShop: Shop | null;
 }
 
-function createInitialShopState(shop: Shop | null, profile: Member | null) {
+function createInitialShopState(shop: Shop | null) {
   return {
     name: shop?.name || "",
     designation: shop?.designation || "",
     category: shop?.category || CATEGORY_OPTIONS[0],
-    kshetra: shop?.kshetra || profile?.kshetra || KSHETRA_OPTIONS[0],
+    // Never copy member's personal kshetra or personal location into a new business!
+    kshetra: shop?.kshetra || "",
     description: shop?.description || "",
     businessPhone: (shop?.mobile || "").replace(/^\+91/, ""),
     whatsappNumber: (shop?.whatsappNumber || "").replace(/^\+91/, ""),
@@ -93,7 +94,8 @@ function toOriginalBusinessPayload(shop: Shop): BusinessPayload {
     name: (shop.name || "").trim(),
     designation: (shop.designation || "").trim(),
     category: shop.category,
-    kshetra: shop.kshetra,
+    ...(shop.kshetra ? { kshetra: shop.kshetra } : {}),
+    ...(shop.ownerLocation ? { location: shop.ownerLocation } : {}),
     description: (shop.description || "").trim(),
     address: (shop.address || "").trim(),
     mapUrl: (shop.mapUrl || "").trim(),
@@ -118,16 +120,17 @@ export default function RegisterShopModal({
   editingShop,
 }: RegisterShopModalProps) {
   const {
-    ownProfile,
     createBusiness,
     updateBusiness,
     resubmitBusiness,
     generateBusinessQr,
   } = useMConnect();
 
-  const [form, setForm] = useState(() =>
-    createInitialShopState(editingShop, ownProfile)
+  const [form, setForm] = useState(() => createInitialShopState(editingShop));
+  const [businessLocation, setBusinessLocation] = useState<OwnerLocation | null>(
+    editingShop?.ownerLocation || null
   );
+  const [locationModalOpen, setLocationModalOpen] = useState(false);
   const [hoursState, setHoursState] = useState<BusinessHours | null>(
     editingShop?.businessHours ?? null
   );
@@ -146,7 +149,9 @@ export default function RegisterShopModal({
 
   useEffect(() => {
     if (visible) {
-      setForm(createInitialShopState(editingShop, ownProfile));
+      setForm(createInitialShopState(editingShop));
+      setBusinessLocation(editingShop?.ownerLocation || null);
+      setLocationModalOpen(false);
       setHoursState(editingShop?.businessHours ?? null);
       setOfferDraft(createInitialOfferDraft(editingShop));
       setSavedBusiness(null);
@@ -154,9 +159,35 @@ export default function RegisterShopModal({
       setCapturedLogoUri("");
       setError("");
     }
-  }, [visible, editingShop, ownProfile]);
+  }, [visible, editingShop]);
 
   const isEditing = Boolean(editingShop?.id);
+
+  // Live preview of whether current edits trigger approval reset on an approved business
+  const willResetApproval = (() => {
+    if (!isEditing || !editingShop || editingShop.approvalStatus !== "approved") {
+      return false;
+    }
+    const products = form.productsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const previewNext: BusinessPayload = {
+      name: form.name.trim(),
+      designation: form.designation.trim(),
+      category: form.category,
+      ...(form.kshetra ? { kshetra: form.kshetra } : {}),
+      ...(businessLocation ? { location: businessLocation } : {}),
+      description: form.description.trim(),
+      address: form.address.trim(),
+      mapUrl: form.mapUrl.trim(),
+      website: form.website.trim(),
+      logoUrl: form.logoUrl.trim(),
+      products,
+    };
+    return buildBusinessUpdateDiff(toOriginalBusinessPayload(editingShop), previewNext)
+      .majorChanged;
+  })();
 
   const updateField = (
     key: keyof typeof form,
@@ -167,12 +198,9 @@ export default function RegisterShopModal({
   };
 
   const handleGenerateMap = () => {
-    const query = [
-      form.name,
-      form.address || `${form.kshetra}, Indore, Madhya Pradesh`,
-    ]
-      .filter(Boolean)
-      .join(", ");
+    const locHint =
+      formatCoarseLocationLabel(businessLocation, form.kshetra) || "India";
+    const query = [form.name, form.address || locHint].filter(Boolean).join(", ");
     updateField(
       "mapUrl",
       `https://maps.google.com/?q=${encodeURIComponent(query)}`
@@ -182,6 +210,13 @@ export default function RegisterShopModal({
   const handleSubmit = async () => {
     if (form.name.trim().length < 2) {
       setError("Shop / Business Name kam se kam 2 characters ka hona chahiye.");
+      return;
+    }
+
+    if (!businessLocation && !(isEditing && form.kshetra)) {
+      setError(
+        "Kripya business ka apna independent location detect ya manually confirm karein."
+      );
       return;
     }
 
@@ -226,7 +261,10 @@ export default function RegisterShopModal({
       name: form.name.trim(),
       designation: form.designation.trim(),
       category: form.category,
-      kshetra: form.kshetra,
+      ...(!businessLocation && isEditing && form.kshetra
+        ? { kshetra: form.kshetra }
+        : {}),
+      ...(businessLocation ? { location: businessLocation } : {}),
       description: form.description.trim(),
       address: form.address.trim(),
       mapUrl: form.mapUrl.trim(),
@@ -516,36 +554,98 @@ export default function RegisterShopModal({
               </View>
 
               <View style={styles.chipSection}>
-                <Text style={styles.label}>Indore Kshetra *</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipRow}
+                <Text style={styles.label}>
+                  {isEditing && !businessLocation && form.kshetra
+                    ? "Business Location (Optional upgrade from legacy Kshetra)"
+                    : "Business Location * (Independent from personal location)"}
+                </Text>
+                <Pressable
+                  onPress={() => setLocationModalOpen(true)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                    borderWidth: 1,
+                    borderColor: businessLocation
+                      ? MCONNECT_COLORS.gold
+                      : MCONNECT_COLORS.border,
+                    backgroundColor: businessLocation ? "#FEFCE8" : "#F8FAFC",
+                    borderRadius: 12,
+                    padding: 12,
+                  }}
                 >
-                  {KSHETRA_OPTIONS.map((k) => {
-                    const active = form.kshetra === k;
-                    return (
-                      <Pressable
-                        key={k}
-                        onPress={() => updateField("kshetra", k)}
-                        style={[
-                          styles.chip,
-                          active ? styles.chipActive : styles.chipIdle,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.chipText,
-                            active ? styles.chipTextActive : styles.chipTextIdle,
-                          ]}
-                        >
-                          {k}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
+                  <Ionicons
+                    name={businessLocation ? "storefront" : "locate-outline"}
+                    size={18}
+                    color={
+                      businessLocation
+                        ? MCONNECT_COLORS.goldDark
+                        : MCONNECT_COLORS.navy
+                    }
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: "700",
+                        color: MCONNECT_COLORS.navy,
+                      }}
+                    >
+                      {businessLocation
+                        ? formatCoarseLocationLabel(businessLocation)
+                        : isEditing && form.kshetra
+                        ? `Legacy Kshetra: ${form.kshetra}`
+                        : "Select or detect business location"}
+                    </Text>
+                    <Text style={{ fontSize: 11, color: "#64748B", marginTop: 1 }}>
+                      {businessLocation
+                        ? `${businessLocation.source === "gps" ? "GPS detected" : "Manual"} · Tap to edit (pin stays private)`
+                        : "Shop ka apna area, city aur state confirm karein"}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color="#64748B" />
+                </Pressable>
               </View>
+
+              {willResetApproval ? (
+                <View
+                  style={{
+                    backgroundColor: "#FFFBEB",
+                    borderWidth: 1,
+                    borderColor: "#FCD34D",
+                    borderRadius: 11,
+                    padding: 10,
+                    flexDirection: "row",
+                    gap: 8,
+                    alignItems: "flex-start",
+                  }}
+                >
+                  <Ionicons name="warning-outline" size={16} color="#B45309" />
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontSize: 11.5,
+                      color: "#92400E",
+                      lineHeight: 16,
+                    }}
+                  >
+                    Major field (name, category, address, mapUrl, website, products, ya coarse location area/city/state/country) badalne par approved business wapas{" "}
+                    <Text style={{ fontWeight: "800" }}>pending</Text> review mein jayega. Sirf GPS coordinate/postal correction minor edit hai.
+                  </Text>
+                </View>
+              ) : null}
+
+              <LocationPickerModal
+                visible={locationModalOpen}
+                title="Confirm Business Location"
+                subtitle="Yeh location sirf is business ke liye save hogi — aapke personal location se alag."
+                initialLocation={businessLocation}
+                onClose={() => setLocationModalOpen(false)}
+                onConfirm={(loc) => {
+                  setBusinessLocation(loc);
+                  if (error) setError("");
+                }}
+              />
 
               <Field
                 label="About / Description"

@@ -12,6 +12,7 @@ import {
   buildAllowlistedSharePayload,
   resolveCardBusinessDisplay,
 } from "@/utils/cardPrivacy";
+import { formatShortLocationBadge } from "@/utils/location";
 import { callPhoneNumber, openMapsLocation, openWhatsAppChat } from "@/utils/linking";
 import { saveOrShareVcf } from "@/utils/vcf";
 
@@ -69,17 +70,19 @@ function MemberCard({ member, onViewCard }: MemberCardProps) {
               <Text style={styles.metaText}>
                 {member.gotra || "Maheshwari"}
               </Text>
-              {member.abmmId ? (
+              {member.memberCode ? (
+                <Text style={styles.abmmText}>{member.memberCode}</Text>
+              ) : member.abmmId ? (
                 <Text style={styles.abmmText}>{member.abmmId}</Text>
               ) : null}
             </View>
           </View>
         </View>
 
-        {member.kshetra ? (
+        {formatShortLocationBadge(member.location, member.kshetra) ? (
           <View style={styles.kshetraBadge}>
             <Text style={styles.kshetraBadgeText}>
-              {member.kshetra.toUpperCase()}
+              {formatShortLocationBadge(member.location, member.kshetra).toUpperCase()}
             </Text>
           </View>
         ) : null}

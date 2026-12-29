@@ -16,6 +16,10 @@ import {
   openWebsiteUrl,
   openWhatsAppChat,
 } from "@/utils/linking";
+import {
+  formatCoarseLocationLabel,
+  formatShortLocationBadge,
+} from "@/utils/location";
 
 interface ShopCardProps {
   shop: Shop;
@@ -71,10 +75,10 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
             </Text>
           </View>
         </View>
-        {shop.kshetra ? (
+        {formatShortLocationBadge(shop.location, shop.kshetra) ? (
           <View style={styles.kshetraPill}>
             <Text style={styles.kshetraText}>
-              {shop.kshetra.toUpperCase()}
+              {formatShortLocationBadge(shop.location, shop.kshetra).toUpperCase()}
             </Text>
           </View>
         ) : null}
@@ -104,14 +108,22 @@ function ShopCard({ shop, canManage, onEdit, onArchive }: ShopCardProps) {
                 style={{ marginTop: 2 }}
               />
               <Text numberOfLines={2} style={styles.infoText}>
-                {shop.address || `${shop.kshetra}, Indore`}
+                {shop.address ||
+                  formatCoarseLocationLabel(shop.location, shop.kshetra) ||
+                  "Location unavailable"}
               </Text>
             </View>
             <Pressable
               onPress={() =>
                 openMapsLocation(
                   shop.mapUrl,
-                  shop.address || `${shop.name}, ${shop.kshetra}, Indore`
+                  shop.address ||
+                    [
+                      shop.name,
+                      formatCoarseLocationLabel(shop.location, shop.kshetra),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")
                 )
               }
               style={styles.mapLinkBtn}

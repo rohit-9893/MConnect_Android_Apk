@@ -9,6 +9,7 @@ import {
   buildAllowlistedSharePayload,
   resolveCardBusinessDisplay,
 } from "@/utils/cardPrivacy";
+import { formatShortLocationBadge } from "@/utils/location";
 import { formatIndianMobile } from "@/utils/linking";
 import { generateVcfContent } from "@/utils/vcf";
 
@@ -80,11 +81,19 @@ function DigitalCardFront({
       {/* Meta Line */}
       <View style={styles.metaRow}>
         <Ionicons name="shield-checkmark" size={14} color="#34D399" />
-        <Text style={[styles.metaId, { color: theme.accentColor }]}>
-          ID: {member.abmmId || "ABMM-IND"}
-        </Text>
-        {member.kshetra ? (
-          <Text style={styles.metaPlain}>· {member.kshetra}</Text>
+        {member.memberCode ? (
+          <Text style={[styles.metaId, { color: theme.accentColor }]}>
+            {member.memberCode}
+          </Text>
+        ) : member.abmmId ? (
+          <Text style={[styles.metaId, { color: theme.accentColor }]}>
+            ABMM: {member.abmmId}
+          </Text>
+        ) : null}
+        {formatShortLocationBadge(member.location, member.kshetra) ? (
+          <Text style={styles.metaPlain}>
+            · {formatShortLocationBadge(member.location, member.kshetra)}
+          </Text>
         ) : null}
         {member.gotra ? (
           <Text style={styles.metaPlain}>· गोत्र: {member.gotra}</Text>

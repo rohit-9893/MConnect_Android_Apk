@@ -139,6 +139,12 @@ interface DirectoryFilterContextValue {
   setSearchQuery: (q: string) => void;
   selectedKshetra: string;
   setSelectedKshetra: (k: string) => void;
+  selectedCity: string;
+  setSelectedCity: (c: string) => void;
+  selectedState: string;
+  setSelectedState: (s: string) => void;
+  selectedArea: string;
+  setSelectedArea: (a: string) => void;
   selectedCategory: string;
   setSelectedCategory: (c: string) => void;
   resetFilters: () => void;
@@ -166,6 +172,9 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedKshetra, setSelectedKshetra] = useState("All Kshetra");
+  const [selectedCity, setSelectedCity] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+  const [selectedArea, setSelectedArea] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All Categories");
 
   const [selectedCardMemberId, setSelectedCardMemberId] = useState<
@@ -294,9 +303,18 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
     setIsLoadingDirectory(true);
     setDirectoryError(null);
     try {
+      const locationParams = {
+        kshetra:
+          selectedKshetra !== "All Kshetra" ? selectedKshetra : undefined,
+        city: selectedCity.trim() || undefined,
+        state: selectedState.trim() || undefined,
+        area: selectedArea.trim() || undefined,
+        page: 1,
+        limit: 50,
+      };
       const [membersRes, businessesRes] = await Promise.all([
-        membersApi.listPublic({ page: 1, limit: 50 }),
-        businessesApi.listPublic({ page: 1, limit: 50 }),
+        membersApi.listPublic(locationParams),
+        businessesApi.listPublic(locationParams),
       ]);
       setMembers(membersRes.members);
       setShops(businessesRes.businesses);
@@ -309,7 +327,7 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoadingDirectory(false);
     }
-  }, []);
+  }, [selectedKshetra, selectedCity, selectedState, selectedArea]);
 
   const refreshOwnAccount = useCallback(async () => {
     if (!tokenRef.current) return;
@@ -722,6 +740,9 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
   const resetFilters = useCallback(() => {
     setSearchQuery("");
     setSelectedKshetra("All Kshetra");
+    setSelectedCity("");
+    setSelectedState("");
+    setSelectedArea("");
     setSelectedCategory("All Categories");
   }, []);
 
@@ -844,11 +865,25 @@ export function MConnectProvider({ children }: { children: React.ReactNode }) {
       setSearchQuery,
       selectedKshetra,
       setSelectedKshetra,
+      selectedCity,
+      setSelectedCity,
+      selectedState,
+      setSelectedState,
+      selectedArea,
+      setSelectedArea,
       selectedCategory,
       setSelectedCategory,
       resetFilters,
     }),
-    [searchQuery, selectedKshetra, selectedCategory, resetFilters]
+    [
+      searchQuery,
+      selectedKshetra,
+      selectedCity,
+      selectedState,
+      selectedArea,
+      selectedCategory,
+      resetFilters,
+    ]
   );
 
   return (

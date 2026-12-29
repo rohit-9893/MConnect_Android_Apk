@@ -37,6 +37,12 @@ export default function VyaparScreen() {
     setSearchQuery,
     selectedKshetra,
     setSelectedKshetra,
+    selectedCity,
+    setSelectedCity,
+    selectedState,
+    setSelectedState,
+    selectedArea,
+    setSelectedArea,
     selectedCategory,
     setSelectedCategory,
     resetFilters,
@@ -48,7 +54,12 @@ export default function VyaparScreen() {
     shops,
     deferredQuery,
     selectedKshetra,
-    selectedCategory
+    selectedCategory,
+    {
+      city: selectedCity,
+      state: selectedState,
+      area: selectedArea,
+    }
   );
 
   const handleRegisterShop = useCallback(() => {
@@ -71,6 +82,9 @@ export default function VyaparScreen() {
 
   const hasFilters =
     Boolean(searchQuery.trim()) ||
+    Boolean(selectedCity.trim()) ||
+    Boolean(selectedState.trim()) ||
+    Boolean(selectedArea.trim()) ||
     selectedKshetra !== "All Kshetra" ||
     selectedCategory !== "All Categories";
 
@@ -124,6 +138,12 @@ export default function VyaparScreen() {
               onQueryChange={setSearchQuery}
               selectedKshetra={selectedKshetra}
               onKshetraChange={setSelectedKshetra}
+              selectedCity={selectedCity}
+              onCityChange={setSelectedCity}
+              selectedState={selectedState}
+              onStateChange={setSelectedState}
+              selectedArea={selectedArea}
+              onAreaChange={setSelectedArea}
               memberCount={members.length}
               shopCount={filteredShops.length}
               showSubViewTabs={false}

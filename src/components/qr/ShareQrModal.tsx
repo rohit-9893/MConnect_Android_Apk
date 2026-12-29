@@ -5,6 +5,7 @@ import QRCode from "react-native-qrcode-svg";
 import { MCONNECT_COLORS } from "@/constants/mconnect";
 import type { Member, Shop } from "@/types/mconnect";
 import { copyTextToClipboard } from "@/utils/linking";
+import { formatCoarseLocationLabel } from "@/utils/location";
 import { shareQrSvgAsPng } from "@/utils/qrShare";
 import { buildCardShareMessage, generateVcfContent } from "@/utils/vcf";
 
@@ -80,7 +81,12 @@ export default function ShareQrModal({
             />
             <Text style={styles.qrName}>{member.name.toUpperCase()}</Text>
             <Text style={styles.qrSub}>
-              {member.abmmId || member.kshetra}
+              {[
+                member.memberCode || member.abmmId || "",
+                formatCoarseLocationLabel(member.location, member.kshetra),
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Verified MConnect Member"}
             </Text>
           </View>
 

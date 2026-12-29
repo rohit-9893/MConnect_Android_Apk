@@ -4,8 +4,13 @@ import type {
   BusinessHours,
   BusinessPayload,
   CommunityOffer,
+  OwnerLocation,
   PublicCommunityOffer,
 } from "../types/mconnect";
+import {
+  hasAnyOwnerLocationChanged,
+  hasCoarseLocationChanged,
+} from "./location";
 
 export const BUSINESS_HOURS_TIMEZONE = "Asia/Kolkata" as const;
 
@@ -324,8 +329,18 @@ export function buildBusinessUpdateDiff(
     patch.category = next.category;
     majorChanged = true;
   }
-  if (next.kshetra !== original.kshetra) {
+  if ((next.kshetra ?? "") !== (original.kshetra ?? "")) {
     patch.kshetra = next.kshetra;
+  }
+  if (next.location !== undefined) {
+    const origLoc = (original.location as OwnerLocation | null | undefined) ?? null;
+    const nextLoc = next.location;
+    if (hasAnyOwnerLocationChanged(origLoc, nextLoc)) {
+      patch.location = nextLoc;
+      if (hasCoarseLocationChanged(origLoc, nextLoc)) {
+        majorChanged = true;
+      }
+    }
   }
   if ((next.description ?? "") !== (original.description ?? "")) {
     patch.description = next.description ?? "";

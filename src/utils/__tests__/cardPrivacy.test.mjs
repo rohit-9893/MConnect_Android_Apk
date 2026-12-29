@@ -74,12 +74,20 @@ function makeShop(overrides = {}) {
   };
 }
 
-test("buildMemberProfilePayload omits business completely and enforces showHomeAddress=false", () => {
+test("buildMemberProfilePayload omits business, abmmId, and memberCode and enforces showHomeAddress=false", () => {
   const createPayload = buildMemberProfilePayload({
     fullName: "Test Member",
     gotra: "Somani",
-    kshetra: "Annapurna",
-    abmmId: "",
+    location: {
+      country: "India",
+      state: "Madhya Pradesh",
+      city: "Indore",
+      area: "Annapurna",
+      postalCode: "452009",
+      latitude: 22.6951,
+      longitude: 75.8398,
+      source: "gps",
+    },
     mobile: "9826012345",
     profilePhoto: "",
     homeAddress: SECRET_HOME_ADDRESS,
@@ -89,19 +97,20 @@ test("buildMemberProfilePayload omits business completely and enforces showHomeA
   });
 
   assert.equal("business" in createPayload, false);
-  assert.equal(createPayload.abmmId, null);
+  assert.equal("abmmId" in createPayload, false);
+  assert.equal("memberCode" in createPayload, false);
   assert.equal(createPayload.mobile, "9826012345");
+  assert.equal(createPayload.location?.city, "Indore");
   assert.equal(createPayload.homeAddress, SECRET_HOME_ADDRESS);
   assert.equal(createPayload.visibility?.showHomeAddress, false);
   assert.equal("showBusinessInfo" in (createPayload.visibility || {}), false);
 });
 
-test("buildMemberProfilePayload preserves existing visibility.showBusinessInfo and never wipes legacy business on edit", () => {
+test("buildMemberProfilePayload preserves existing visibility.showBusinessInfo and legacy kshetra without abmmId", () => {
   const editPayload = buildMemberProfilePayload({
     fullName: "Legacy Member",
     gotra: "Laddha",
     kshetra: "Bijasan",
-    abmmId: "free-form-id-01",
     mobile: "",
     homeAddress: SECRET_HOME_ADDRESS,
     homeMapUrl: SECRET_HOME_MAP,
@@ -116,7 +125,9 @@ test("buildMemberProfilePayload preserves existing visibility.showBusinessInfo a
   });
 
   assert.equal("business" in editPayload, false);
-  assert.equal(editPayload.abmmId, "FREE-FORM-ID-01");
+  assert.equal("abmmId" in editPayload, false);
+  assert.equal("memberCode" in editPayload, false);
+  assert.equal(editPayload.kshetra, "Bijasan");
   assert.equal(editPayload.mobile, null);
   assert.equal(editPayload.visibility?.showHomeAddress, false);
   assert.equal(editPayload.visibility?.showBusinessInfo, false);

@@ -52,6 +52,12 @@ export default function DirectoryScreen() {
     setSearchQuery,
     selectedKshetra,
     setSelectedKshetra,
+    selectedCity,
+    setSelectedCity,
+    selectedState,
+    setSelectedState,
+    selectedArea,
+    setSelectedArea,
     selectedCategory,
     setSelectedCategory,
     resetFilters,
@@ -60,18 +66,29 @@ export default function DirectoryScreen() {
   const [subView, setSubView] = useState<DirectorySubView>("all");
   const deferredQuery = useDeferredValue(searchQuery);
 
+  const locationFilters = useMemo(
+    () => ({
+      city: selectedCity,
+      state: selectedState,
+      area: selectedArea,
+    }),
+    [selectedCity, selectedState, selectedArea]
+  );
+
   const filteredMembers = useDirectoryFilter(
     members,
     deferredQuery,
     selectedKshetra,
-    selectedCategory
+    selectedCategory,
+    locationFilters
   );
 
   const filteredShops = useDirectoryFilter(
     shops,
     deferredQuery,
     selectedKshetra,
-    selectedCategory
+    selectedCategory,
+    locationFilters
   );
 
   const handleJoinDirectory = useCallback(() => {
@@ -136,6 +153,9 @@ export default function DirectoryScreen() {
 
   const hasFilters =
     Boolean(searchQuery.trim()) ||
+    Boolean(selectedCity.trim()) ||
+    Boolean(selectedState.trim()) ||
+    Boolean(selectedArea.trim()) ||
     selectedKshetra !== "All Kshetra" ||
     selectedCategory !== "All Categories";
 
@@ -396,6 +416,12 @@ export default function DirectoryScreen() {
               onQueryChange={setSearchQuery}
               selectedKshetra={selectedKshetra}
               onKshetraChange={setSelectedKshetra}
+              selectedCity={selectedCity}
+              onCityChange={setSelectedCity}
+              selectedState={selectedState}
+              onStateChange={setSelectedState}
+              selectedArea={selectedArea}
+              onAreaChange={setSelectedArea}
               activeSubView={subView}
               onSubViewChange={setSubView}
               memberCount={filteredMembers.length}
